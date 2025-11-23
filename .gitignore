@@ -17,3 +17,5 @@
 /.env*.local
 
 .vercel
+
+.next/
