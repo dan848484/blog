@@ -14,10 +14,10 @@ export const metadata: Metadata = {
     default: "Dan's Blog",
     template: "%s | Dan's Blog",
   },
-  description: "This is my portfolio.",
+  description: "Dan's blog",
   openGraph: {
     title: "Dan's Blog",
-    description: "This is my portfolio.",
+    description: "Dan's blog",
     url: baseUrl,
     siteName: "Dan's Blog",
     locale: "en_US",
