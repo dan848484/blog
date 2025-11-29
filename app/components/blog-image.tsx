@@ -1,4 +1,6 @@
+"use client";
 import Image from "next/image";
+import { useState } from "react";
 
 export interface BlogImageProps {
   src: string;
@@ -10,17 +12,28 @@ export interface BlogImageProps {
 
 export function BlogImage(props: BlogImageProps) {
   const { src, alt, width, height, caption } = props;
+  const [loaded, setLoaded] = useState(false);
   return (
     <figure className="mx-auto my-6 w-fit">
-      <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-lg shadow-neutral-200/60 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-black/30">
+      <div className="relative rounded-xl border border-neutral-200 bg-white p-3 shadow-lg shadow-neutral-200/60 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-black/30">
+        {!loaded && (
+          <div className="absolute inset-3 flex items-center justify-center" aria-label="Loading image">
+            <div className="h-full w-full animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
+          </div>
+        )}
         <div className="overflow-hidden rounded-lg">
           <Image
             src={src}
             alt={alt}
             width={width}
             height={height}
-            className="rounded-lg object-cover  w-auto max-h-[600px]"
+            className={
+              "rounded-lg object-cover w-auto max-h-[600px] transition-opacity duration-300 " +
+              (loaded ? "opacity-100" : "opacity-0")
+            }
             sizes="(min-width: 768px) 700px, 100vw"
+            onLoadingComplete={() => setLoaded(true)}
+            priority={true}
           />
         </div>
       </div>
