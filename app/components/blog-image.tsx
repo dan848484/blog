@@ -19,7 +19,7 @@ export function BlogImage(props: BlogImageProps) {
             alt={alt}
             width={width}
             height={height}
-            className="rounded-lg object-cover"
+            className="rounded-lg object-cover  w-auto max-h-[600px]"
             sizes="(min-width: 768px) 700px, 100vw"
           />
         </div>
