@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BlogImage, BlogImageProps } from "./blog-image";
 
 export interface BlogImageCarouselProps {
@@ -9,6 +9,13 @@ export interface BlogImageCarouselProps {
 export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0); // -1 for left, 1 for right
+  const [touchStart, setTouchStart] = useState(0);
+  const [touchEnd, setTouchEnd] = useState(0);
+  const [mouseStart, setMouseStart] = useState(0);
+  const [mouseEnd, setMouseEnd] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const minSwipeDistance = 50;
 
   const goToPrevious = () => {
     setDirection(-1);
@@ -25,6 +32,65 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
     setCurrentIndex(index);
   };
 
+  // Touch handlers
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(0);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+
+    if (isLeftSwipe) {
+      goToNext();
+    } else if (isRightSwipe) {
+      goToPrevious();
+    }
+  };
+
+  // Mouse handlers
+  const onMouseDown = (e: React.MouseEvent) => {
+    setIsDragging(true);
+    setMouseEnd(0);
+    setMouseStart(e.clientX);
+  };
+
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging) return;
+    setMouseEnd(e.clientX);
+  };
+
+  const onMouseUp = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+
+    if (!mouseStart || !mouseEnd) return;
+
+    const distance = mouseStart - mouseEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+
+    if (isLeftSwipe) {
+      goToNext();
+    } else if (isRightSwipe) {
+      goToPrevious();
+    }
+  };
+
+  const onMouseLeave = () => {
+    if (isDragging) {
+      setIsDragging(false);
+    }
+  };
+
   if (!images || images.length === 0) {
     return null;
   }
@@ -32,7 +98,17 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   return (
     <div className="relative mx-auto my-8 w-full max-w-4xl">
       {/* Main carousel container with liquid glass effect */}
-      <div className="relative overflow-hidden rounded-2xl ">
+      <div
+        className="relative overflow-hidden rounded-2xl select-none"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onMouseDown={onMouseDown}
+        onMouseMove={onMouseMove}
+        onMouseUp={onMouseUp}
+        onMouseLeave={onMouseLeave}
+        style={{ cursor: isDragging ? "grabbing" : "grab" }}
+      >
         {/* Image container */}
         <div className="relative aspect-[4/3] w-full overflow-hidden h-[700px]">
           <div
