@@ -8,7 +8,6 @@ export interface BlogImageCarouselProps {
 
 export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [direction, setDirection] = useState(0); // -1 for left, 1 for right
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
   const [mouseStart, setMouseStart] = useState(0);
@@ -18,17 +17,14 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const minSwipeDistance = 50;
 
   const goToPrevious = () => {
-    setDirection(-1);
     setCurrentIndex((prevIndex) => (prevIndex === 0 ? images.length - 1 : prevIndex - 1));
   };
 
   const goToNext = () => {
-    setDirection(1);
     setCurrentIndex((prevIndex) => (prevIndex === images.length - 1 ? 0 : prevIndex + 1));
   };
 
   const goToSlide = (index: number) => {
-    setDirection(index > currentIndex ? 1 : -1);
     setCurrentIndex(index);
   };
 
