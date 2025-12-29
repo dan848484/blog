@@ -113,7 +113,7 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
           >
             {images.map((image, index) => (
               <div key={index} className="min-w-full flex items-center justify-center  max-h-[700px]">
-                <BlogImage {...image} selectNone={true} />
+                <BlogImage {...image} selectNone={true} hideShadow={true} />
               </div>
             ))}
           </div>

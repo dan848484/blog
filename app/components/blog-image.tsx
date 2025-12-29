@@ -9,14 +9,20 @@ export interface BlogImageProps {
   height: number;
   caption?: string;
   selectNone?: boolean;
+  hideShadow?: boolean;
 }
 
 export function BlogImage(props: BlogImageProps) {
-  const { src, alt, width, height, caption, selectNone } = props;
+  const { src, alt, width, height, caption, selectNone, hideShadow } = props;
   const [loaded, setLoaded] = useState(false);
   return (
     <figure className="mx-auto my-6 w-fit">
-      <div className="relative rounded-xl border border-neutral-200 bg-white p-3 shadow-lg shadow-neutral-200/60 dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-black/30">
+      <div
+        className={
+          "relative rounded-xl border border-neutral-200 bg-white p-3  dark:border-neutral-800 dark:bg-neutral-900 " +
+          (hideShadow ? "" : "shadow-lg  shadow-neutral-200/60 dark:shadow-black/30")
+        }
+      >
         {!loaded && (
           <div className="absolute inset-3 flex items-center justify-center" aria-label="Loading image">
             <div className="h-full w-full animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800" />
