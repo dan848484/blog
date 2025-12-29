@@ -8,10 +8,11 @@ export interface BlogImageProps {
   width: number;
   height: number;
   caption?: string;
+  selectNone?: boolean;
 }
 
 export function BlogImage(props: BlogImageProps) {
-  const { src, alt, width, height, caption } = props;
+  const { src, alt, width, height, caption, selectNone } = props;
   const [loaded, setLoaded] = useState(false);
   return (
     <figure className="mx-auto my-6 w-fit">
@@ -29,7 +30,8 @@ export function BlogImage(props: BlogImageProps) {
             height={height}
             className={
               "rounded-lg object-cover w-auto max-h-[600px] transition-opacity duration-300 " +
-              (loaded ? "opacity-100" : "opacity-0")
+              (loaded ? "opacity-100 " : "opacity-0 ") +
+              (selectNone ? "prohibit-dragging" : "")
             }
             onLoadingComplete={() => setLoaded(true)}
             priority={true}
