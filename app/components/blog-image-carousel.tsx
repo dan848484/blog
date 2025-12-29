@@ -53,7 +53,7 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
             {/* Left button */}
             <button
               onClick={goToPrevious}
-              className="absolute left-4 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-xl bg-white/70 dark:bg-neutral-800/70 border border-neutral-200/50 dark:border-neutral-700/50 shadow-lg hover:bg-white/90 dark:hover:bg-neutral-800/90 transition-all duration-200 active:scale-95"
+              className="absolute left-4 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-xl bg-white/70 dark:bg-neutral-800/70 border border-neutral-200/50 dark:border-neutral-700/50 shadow-lg hover:bg-white/90 dark:hover:bg-neutral-800/90 hover:scale-115 transition-all duration-200 active:scale-95"
               aria-label="Previous image"
             >
               <svg
@@ -71,7 +71,7 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
             {/* Right button */}
             <button
               onClick={goToNext}
-              className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-xl bg-white/70 dark:bg-neutral-800/70 border border-neutral-200/50 dark:border-neutral-700/50 shadow-lg hover:bg-white/90 dark:hover:bg-neutral-800/90 transition-all duration-200 active:scale-95"
+              className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-xl bg-white/70 dark:bg-neutral-800/70 border border-neutral-200/50 dark:border-neutral-700/50 shadow-lg hover:bg-white/90 dark:hover:bg-neutral-800/90 hover:scale-115 transition-all duration-200 active:scale-95"
               aria-label="Next image"
             >
               <svg
