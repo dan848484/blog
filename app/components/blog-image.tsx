@@ -31,7 +31,6 @@ export function BlogImage(props: BlogImageProps) {
               "rounded-lg object-cover w-auto max-h-[600px] transition-opacity duration-300 " +
               (loaded ? "opacity-100" : "opacity-0")
             }
-            sizes="(min-width: 768px) 700px, 100vw"
             onLoadingComplete={() => setLoaded(true)}
             priority={true}
           />

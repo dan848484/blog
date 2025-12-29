@@ -4,6 +4,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import { highlight } from "sugar-high";
 import React from "react";
 import { BlogImage } from "./blog-image";
+import { BlogImageCarousel } from "./blog-image-carousel";
 
 function Table({ data }) {
   let headers = data.headers.map((header, index) => <th key={index}>{header}</th>);
@@ -93,6 +94,7 @@ let components = {
   h5: createHeading(5),
   h6: createHeading(6),
   Image: BlogImage,
+  Carousel: BlogImageCarousel,
   a: CustomLink,
   code: Code,
   Table,
