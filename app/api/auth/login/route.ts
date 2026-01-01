@@ -1,3 +1,4 @@
+import { encodeBase64Url as base64UrlEncode } from "app/api/utils";
 import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 
@@ -8,12 +9,8 @@ const yahooRedirectUri = process.env.YAHOO_REDIRECT_URI;
 const yahooScope = process.env.YAHOO_SCOPE ?? "openid profile email";
 let cachedYahooAuthEndpoint: string | null = null;
 
-function toBase64Url(input: Buffer) {
-  return input.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 function createCodeChallenge(verifier: string) {
-  return toBase64Url(createHash("sha256").update(verifier).digest());
+  return base64UrlEncode(createHash("sha256").update(verifier).digest());
 }
 
 async function resolveYahooAuthEndpoint() {
@@ -50,9 +47,9 @@ export async function GET() {
   if (!authorizationEndpoint) {
     return NextResponse.json({ error: "Failed to resolve IdP's authorization endpoint" }, { status: 500 });
   }
-  const state = toBase64Url(randomBytes(32));
-  const nonce = toBase64Url(randomBytes(32));
-  const codeVerifier = toBase64Url(randomBytes(32));
+  const state = base64UrlEncode(randomBytes(32));
+  const nonce = base64UrlEncode(randomBytes(32));
+  const codeVerifier = base64UrlEncode(randomBytes(32));
   const codeChallenge = createCodeChallenge(codeVerifier);
 
   const params = new URLSearchParams({
