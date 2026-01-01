@@ -14,6 +14,14 @@ type JwkSet = {
   keys?: Array<{ kid?: string; alg?: string; kty?: string } & Record<string, string>>;
 };
 
+type TokenExchangeResponse = {
+  access_token?: string;
+  id_token?: string;
+  refresh_token?: string;
+  token_type?: string;
+  expires_in?: number;
+};
+
 const yahooDiscoveryUrl =
   process.env.YAHOO_DISCOVERY_URL ?? "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration";
 const yahooClientId = process.env.YAHOO_CLIENT_ID;
@@ -85,13 +93,7 @@ async function exchangeCode({
     throw new Error(`Token exchange failed: ${res.status} ${errorBody}`);
   }
 
-  return res.json() as Promise<{
-    access_token?: string;
-    id_token?: string;
-    refresh_token?: string;
-    token_type?: string;
-    expires_in?: number;
-  }>;
+  return res.json() as Promise<TokenExchangeResponse>;
 }
 
 async function fetchJwks(jwksUri: string) {
@@ -199,6 +201,9 @@ export async function GET(request: Request) {
     const headerPart = tokenResponse.id_token.split(".")[0];
     const header = JSON.parse(decodeBase64Url(headerPart).toString("utf8")) as { kid?: string; alg?: string };
 
+    // Find the matching JWK based on the token's header
+    // Check kty and alg to ensure it's an RSA key with expected algorithm.
+    // it prevents using an unexpected key type/algorithm (e.g., RS→HS swap or mixed key sets)
     const matchingJwk =
       jwks.keys?.find((key) => key.kid === header.kid && key.kty === "RSA" && key.alg?.startsWith("RS")) ?? null;
 
