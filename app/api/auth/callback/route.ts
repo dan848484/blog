@@ -64,7 +64,11 @@ async function exchangeCode({
     const basic = Buffer.from(`${yahooClientId}:${yahooClientSecret}`).toString("base64");
     headers.Authorization = `Basic ${basic}`;
   } else {
-    // Fallback to body-based secret if needed (not recommended)
+    /**
+     * Fallback to body-based secret if needed (not recommended).
+     * In RFC 6749(OAuth 2.0), it's recommended to use Basic Auth for client authentication.
+     * However, some Identity Providers may still require client_secret in the request body.
+     */
     if (process.env.YAHOO_CLIENT_SECRET) {
       body.set("client_secret", process.env.YAHOO_CLIENT_SECRET);
     }
