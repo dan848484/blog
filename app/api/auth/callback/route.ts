@@ -104,7 +104,7 @@ async function fetchJwks(jwksUri: string) {
   return res.json() as Promise<JwkSet>;
 }
 
-function verifyJwtSignature({ token, jwk }: { token: string; jwk: Record<string, string> }) {
+function verifyJwtSignature(token: string, jwk: Record<string, unknown>) {
   const [headerB64, payloadB64, signatureB64] = token.split(".");
   if (!headerB64 || !payloadB64 || !signatureB64) {
     throw new Error("Malformed JWT");
@@ -215,7 +215,7 @@ export async function GET(request: Request) {
       throw new Error(`Unexpected JWT alg: ${header.alg}`);
     }
 
-    const { payload } = verifyJwtSignature({ token: tokenResponse.id_token, jwk: matchingJwk });
+    const { payload } = verifyJwtSignature(tokenResponse.id_token, matchingJwk);
     validateClaims({ payload, issuer: discovery.issuer, nonce: storedNonce });
 
     const response = NextResponse.json({
