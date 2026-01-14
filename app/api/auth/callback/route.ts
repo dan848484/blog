@@ -52,7 +52,7 @@ async function exchangeCode({
   code: string;
   codeVerifier: string | undefined;
   tokenEndpoint: string;
-}) {
+}): Promise<TokenExchangeResponse> {
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     code,
@@ -69,6 +69,7 @@ async function exchangeCode({
   }
 
   if (yahooClientSecret) {
+    //Prepare Basic Auth header
     const basic = Buffer.from(`${yahooClientId}:${yahooClientSecret}`).toString("base64");
     headers.Authorization = `Basic ${basic}`;
   } else {
@@ -93,7 +94,7 @@ async function exchangeCode({
     throw new Error(`Token exchange failed: ${res.status} ${errorBody}`);
   }
 
-  return res.json() as Promise<TokenExchangeResponse>;
+  return res.json();
 }
 
 async function fetchJwks(jwksUri: string) {
@@ -116,7 +117,8 @@ function verifyJwtSignature(token: string, jwk: Record<string, unknown>) {
   verifier.end();
 
   const signature = decodeBase64Url(signatureB64);
-  if (!verifier.verify(publicKey, signature)) {
+  const typedSignature = new Uint8Array(signature); //verify() accepts ArrayBufferView. Uint8Array is one of them.
+  if (!verifier.verify(publicKey, typedSignature)) {
     throw new Error("Invalid JWT signature");
   }
 
@@ -126,15 +128,7 @@ function verifyJwtSignature(token: string, jwk: Record<string, unknown>) {
   return { header: headerJson as Record<string, unknown>, payload: payloadJson as Record<string, unknown> };
 }
 
-function validateClaims({
-  payload,
-  issuer,
-  nonce,
-}: {
-  payload: Record<string, unknown>;
-  issuer: string | undefined;
-  nonce: string | undefined;
-}) {
+function validateClaims(payload: Record<string, unknown>, issuer?: string, nonce?: string) {
   const aud = payload.aud;
   const exp = payload.exp;
   const iss = payload.iss;
@@ -216,7 +210,7 @@ export async function GET(request: Request) {
     }
 
     const { payload } = verifyJwtSignature(tokenResponse.id_token, matchingJwk);
-    validateClaims({ payload, issuer: discovery.issuer, nonce: storedNonce });
+    validateClaims(payload, discovery.issuer, storedNonce);
 
     const response = NextResponse.json({
       idTokenClaims: payload,
@@ -230,7 +224,7 @@ export async function GET(request: Request) {
       httpOnly: true,
       secure: true,
       sameSite: "lax" as const,
-      maxAge: 0,
+      maxAge: 0, // Expire immediately.
       path: "/api/auth",
     };
     response.cookies.set("yahoo_oauth_state", "", deleteCookieOptions);
