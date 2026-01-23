@@ -153,6 +153,19 @@ function validateClaims(payload: Record<string, unknown>, issuer?: string, nonce
   }
 }
 
+const issueSessionCookie = async () => {
+  const sessionId = crypto.randomUUID();
+  const cookieOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax" as const,
+    maxAge: 60 * 60 * 24 * 7,
+  };
+  // Register the sessionID in Durable Object store here...
+
+  return { sessionId, cookieOptions };
+};
+
 export async function GET(request: Request) {
   if (!yahooClientId || !yahooRedirectUri) {
     return NextResponse.json({ error: "Missing Yahoo OAuth configuration" }, { status: 500 });
@@ -219,6 +232,9 @@ export async function GET(request: Request) {
       tokenType: tokenResponse.token_type ?? null,
       expiresIn: tokenResponse.expires_in ?? null,
     });
+
+    const { sessionId, cookieOptions } = await issueSessionCookie();
+    response.cookies.set("session_id", sessionId, cookieOptions);
 
     const deleteCookieOptions = {
       httpOnly: true,
