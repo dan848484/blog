@@ -1,0 +1,5 @@
+{
+  "name": "blog",
+  "private": true,
+  "packageManager": "pnpm@10.23.0"
+}
