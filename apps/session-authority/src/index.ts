@@ -7,7 +7,8 @@ interface SessionRecord {
 	exp: number; // unix seconds
 	revoked: boolean;
 	createdAt: number;
-	lastSeenAt?: number;
+	lastValidatedAt?: number; // unix seconds
+	revokedAt?: number; // unix seconds
 }
 
 interface CreateSessionInput {
@@ -115,7 +116,6 @@ const getSessionStub = (sessionId: string, env: Env) => {
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
-		// Required, as we're extending the base class.
 		super(ctx, env);
 	}
 
@@ -175,7 +175,7 @@ export class SessionsDO extends DurableObject<Env> {
 			throw new UnauthorizedError('Session expired');
 		}
 
-		const updated: SessionRecord = { ...record, lastSeenAt: nowSec() };
+		const updated: SessionRecord = { ...record, lastValidatedAt: nowSec() };
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
 		return json({ ok: true, userId: record.userId, exp: record.exp });
@@ -190,7 +190,7 @@ export class SessionsDO extends DurableObject<Env> {
 		const updated: SessionRecord = {
 			...record,
 			revoked: true,
-			lastSeenAt: nowSec(),
+			revokedAt: nowSec(),
 		};
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
