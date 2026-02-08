@@ -14,7 +14,7 @@
 	"migrations": [
 		{
 			"tag": "v2",
-			"new_classes": ["SessionsDO"],
+			"new_sqlite_classes": ["SessionsDO"],
 		},
 	],
 }
