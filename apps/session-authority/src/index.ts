@@ -79,7 +79,7 @@ export default {
 				return json({ ok: true }, { headers: { 'set-cookie': clearSessionCookie() } });
 			}
 
-			if (url.pathname.startsWith('/debug/session')) {
+			if (url.pathname === '/debug/session') {
 				const cookies = parseCookies(request.headers.get('cookie'));
 				const sessionId = cookies.get(SESSION_COOKIE_NAME);
 				if (!sessionId) {
