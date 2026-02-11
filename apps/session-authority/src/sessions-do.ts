@@ -36,6 +36,8 @@ export class SessionsDO extends DurableObject<Env> {
 					return await this.handleRevoke();
 				case '/delete':
 					return await this.handleDelete();
+				case '/debug':
+					return await this.handleDebug();
 				default:
 					throw new NotFoundError('Unknown endpoint');
 			}
@@ -115,5 +117,13 @@ export class SessionsDO extends DurableObject<Env> {
 			return json({ ok: false, reason: error.name }, { status: error.status });
 		}
 		return json({ ok: false, reason: 'InternalServerError' }, { status: 500 });
+	}
+
+	private async handleDebug() {
+		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
+		if (!record) {
+			return json({ ok: false, reason: 'Session not found' }, { status: 404 });
+		}
+		return json({ ok: true, session: record });
 	}
 }

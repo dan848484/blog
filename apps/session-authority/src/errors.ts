@@ -31,3 +31,9 @@ export class MethodNotAllowedError extends HttpError {
 		super(405, message);
 	}
 }
+
+export class InternalServerError extends HttpError {
+	constructor(message = 'Internal server error') {
+		super(500, message);
+	}
+}

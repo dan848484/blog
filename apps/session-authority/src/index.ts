@@ -1,6 +1,15 @@
-import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
+import { BadRequestError, HttpError, NotFoundError, UnauthorizedError, InternalServerError } from './errors';
 import { type CreateSessionInput, type Env } from './types';
-import { SESSION_COOKIE_NAME, assertPost, buildSessionCookie, clearSessionCookie, getSessionStub, json, parseCookies, parseJson } from './utils';
+import {
+	SESSION_COOKIE_NAME,
+	assertPost,
+	buildSessionCookie,
+	clearSessionCookie,
+	getSessionStub,
+	json,
+	parseCookies,
+	parseJson,
+} from './utils';
 
 export { SessionsDO } from './sessions-do';
 
@@ -68,6 +77,25 @@ export default {
 				await stub.fetch('https://sessions/revoke', { method: 'POST' });
 
 				return json({ ok: true }, { headers: { 'set-cookie': clearSessionCookie() } });
+			}
+
+			if (url.pathname.startsWith('/debug/session')) {
+				const cookies = parseCookies(request.headers.get('cookie'));
+				const sessionId = cookies.get(SESSION_COOKIE_NAME);
+				if (!sessionId) {
+					throw new UnauthorizedError('Missing session cookie');
+				}
+				const stub = getSessionStub(sessionId, env);
+				const debugRes = await stub.fetch('https://sessions/debug', { method: 'POST' });
+				if (!debugRes.ok) {
+					switch (debugRes.status) {
+						case 404:
+							throw new NotFoundError('Session not found');
+						default:
+							throw new InternalServerError('Failed to fetch session debug info');
+					}
+				}
+				return json({ ok: true, session: await debugRes.json() });
 			}
 
 			throw new NotFoundError('Unknown route');
