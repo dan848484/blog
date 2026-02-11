@@ -9,6 +9,19 @@ export class SessionsDO extends DurableObject<Env> {
 		super(ctx, env);
 	}
 
+	async alarm(): Promise<void> {
+		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
+		if (!record) {
+			return;
+		}
+		if (record.exp > nowSec()) {
+			return;
+		}
+
+		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
+		await this.ctx.storage.deleteAlarm();
+	}
+
 	async fetch(request: Request): Promise<Response> {
 		try {
 			assertPost(request);
@@ -41,14 +54,18 @@ export class SessionsDO extends DurableObject<Env> {
 		}
 
 		const createdAt = nowSec();
+		const exp = createdAt + Math.floor(body.ttlSec);
 		const record: SessionRecord = {
 			userId: body.userId,
-			exp: createdAt + Math.floor(body.ttlSec),
+			exp,
 			revoked: false,
 			createdAt,
 		};
 
-		await this.ctx.storage.put(SESSION_STORAGE_KEY, record);
+		await this.ctx.storage.transaction(async (txn) => {
+			await txn.put(SESSION_STORAGE_KEY, record);
+			await txn.setAlarm(exp * 1000);
+		});
 
 		return json({ ok: true, userId: record.userId, exp: record.exp }, { status: 201 });
 	}
@@ -89,6 +106,7 @@ export class SessionsDO extends DurableObject<Env> {
 
 	private async handleDelete() {
 		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
+		await this.ctx.storage.deleteAlarm();
 		return json({ ok: true });
 	}
 
