@@ -19,11 +19,7 @@ export const assertPost = (request: Request) => {
 };
 
 export const parseJson = async <T>(request: Request): Promise<T> => {
-	try {
-		return (await request.json()) as T;
-	} catch {
-		throw new BadRequestError('Invalid JSON body');
-	}
+	return (await request.json()) as T;
 };
 
 export const parseCookies = (headerValue: string | null) => {
