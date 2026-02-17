@@ -1,5 +1,12 @@
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError, InternalServerError } from './errors';
-import { type CreateSessionInput, type DebugSessionInput, type Env, type LogoutSessionInput, type ValidateSessionInput } from './types';
+import {
+	SessionRecord,
+	type CreateSessionInput,
+	type DebugSessionInput,
+	type Env,
+	type LogoutSessionInput,
+	type ValidateSessionInput,
+} from './types';
 import { assertPost, buildSessionCookie, clearSessionCookie, getSessionStub, json, parseJson } from './utils';
 
 export { SessionsDO } from './sessions-do';
@@ -84,7 +91,8 @@ export default {
 							throw new InternalServerError('Failed to fetch session debug info');
 					}
 				}
-				return json({ ok: true, session: await debugRes.json() });
+				const resBody = <{ ok: boolean; session: SessionRecord }>await debugRes.json();
+				return json({ ok: true, session: resBody.session });
 			}
 
 			throw new NotFoundError('Unknown route');
