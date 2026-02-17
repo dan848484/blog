@@ -1,15 +1,6 @@
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError, InternalServerError } from './errors';
-import { type CreateSessionInput, type Env } from './types';
-import {
-	SESSION_COOKIE_NAME,
-	assertPost,
-	buildSessionCookie,
-	clearSessionCookie,
-	getSessionStub,
-	json,
-	parseCookies,
-	parseJson,
-} from './utils';
+import { type CreateSessionInput, type DebugSessionInput, type Env, type LogoutSessionInput, type ValidateSessionInput } from './types';
+import { assertPost, buildSessionCookie, clearSessionCookie, getSessionStub, json, parseJson } from './utils';
 
 export { SessionsDO } from './sessions-do';
 
@@ -49,13 +40,12 @@ export default {
 
 			if (url.pathname === '/session/validate') {
 				assertPost(request);
-				const cookies = parseCookies(request.headers.get('cookie'));
-				const sessionId = cookies.get(SESSION_COOKIE_NAME);
-				if (!sessionId) {
-					throw new UnauthorizedError('Missing session cookie');
+				const body = await parseJson<ValidateSessionInput>(request);
+				if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
+					throw new BadRequestError('session_id is required');
 				}
 
-				const stub = getSessionStub(sessionId, env);
+				const stub = getSessionStub(body.session_id, env);
 				const validateRes = await stub.fetch('https://sessions/validate', { method: 'POST' });
 				if (!validateRes.ok) {
 					throw new UnauthorizedError('Invalid session');
@@ -67,25 +57,24 @@ export default {
 
 			if (url.pathname === '/session/logout') {
 				assertPost(request);
-				const cookies = parseCookies(request.headers.get('cookie'));
-				const sessionId = cookies.get(SESSION_COOKIE_NAME);
-				if (!sessionId) {
-					throw new UnauthorizedError('Missing session cookie');
+				const body = await parseJson<LogoutSessionInput>(request);
+				if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
+					throw new BadRequestError('session_id is required');
 				}
 
-				const stub = getSessionStub(sessionId, env);
+				const stub = getSessionStub(body.session_id, env);
 				await stub.fetch('https://sessions/revoke', { method: 'POST' });
 
 				return json({ ok: true }, { headers: { 'set-cookie': clearSessionCookie() } });
 			}
 
 			if (url.pathname === '/session/debug') {
-				const cookies = parseCookies(request.headers.get('cookie'));
-				const sessionId = cookies.get(SESSION_COOKIE_NAME);
-				if (!sessionId) {
-					throw new UnauthorizedError('Missing session cookie');
+				assertPost(request);
+				const body = await parseJson<DebugSessionInput>(request);
+				if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
+					throw new BadRequestError('session_id is required');
 				}
-				const stub = getSessionStub(sessionId, env);
+				const stub = getSessionStub(body.session_id, env);
 				const debugRes = await stub.fetch('https://sessions/debug', { method: 'POST' });
 				if (!debugRes.ok) {
 					switch (debugRes.status) {

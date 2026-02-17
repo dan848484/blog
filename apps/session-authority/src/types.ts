@@ -14,6 +14,18 @@ export interface CreateSessionInput {
 	ttlSec: number;
 }
 
+export interface ValidateSessionInput {
+	session_id: string;
+}
+
+export interface LogoutSessionInput {
+	session_id: string;
+}
+
+export interface DebugSessionInput {
+	session_id: string;
+}
+
 export interface Env {
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
 }
