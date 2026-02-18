@@ -2,14 +2,24 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
 import type { CreateSessionInput, Env, ErrorCode, SessionRecord } from './types';
-import { SESSION_STORAGE_KEY, assertPost, json, nowSec, parseJson } from './utils';
+import { SESSION_STORAGE_KEY, assertPost, nowSec, parseJson } from './utils';
 
-const isErrorCode = (code: string): code is ErrorCode =>
-	code === 'BadRequestError' ||
-	code === 'UnauthorizedError' ||
-	code === 'NotFoundError' ||
-	code === 'MethodNotAllowedError' ||
-	code === 'InternalServerError';
+const statusToErrorCode = (status: number): ErrorCode => {
+	switch (status) {
+		case 400:
+			return 'BadRequestError';
+		case 401:
+			return 'UnauthorizedError';
+		case 404:
+			return 'NotFoundError';
+		case 405:
+			return 'MethodNotAllowedError';
+		case 500:
+			return 'InternalServerError';
+		default:
+			return 'InternalServerError';
+	}
+};
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -76,7 +86,11 @@ export class SessionsDO extends DurableObject<Env> {
 			await txn.setAlarm(exp * 1000);
 		});
 
-		return json({ ok: true, data: { userId: record.userId, exp: record.exp } }, { status: 201 });
+		const response = new Response(JSON.stringify({ ok: true, data: { userId: record.userId, exp: record.exp } }, null, 2), {
+			status: 201,
+			headers: { 'content-type': 'application/json; charset=utf-8' },
+		});
+		return response;
 	}
 
 	private async handleValidate() {
@@ -94,7 +108,10 @@ export class SessionsDO extends DurableObject<Env> {
 		const updated: SessionRecord = { ...record, lastValidatedAt: nowSec() };
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
-		return json({ ok: true, data: { userId: record.userId, exp: record.exp } });
+		const response = new Response(JSON.stringify({ ok: true, data: { userId: record.userId, exp: record.exp } }, null, 2), {
+			headers: { 'content-type': 'application/json; charset=utf-8' },
+		});
+		return response;
 	}
 
 	private async handleRevoke() {
@@ -110,21 +127,35 @@ export class SessionsDO extends DurableObject<Env> {
 		};
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
-		return json({ ok: true, data: {} });
+		const response = new Response(JSON.stringify({ ok: true, data: {} }, null, 2), {
+			headers: { 'content-type': 'application/json; charset=utf-8' },
+		});
+		return response;
 	}
 
 	private async handleDelete() {
 		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
 		await this.ctx.storage.deleteAlarm();
-		return json({ ok: true, data: {} });
+		const response = new Response(JSON.stringify({ ok: true, data: {} }, null, 2), {
+			headers: { 'content-type': 'application/json; charset=utf-8' },
+		});
+		return response;
 	}
 
 	private handleError(error: unknown) {
 		if (error instanceof HttpError) {
-			const code = isErrorCode(error.name) ? error.name : 'InternalServerError';
-			return json({ ok: false, error: { code } }, { status: error.status });
+			const code = statusToErrorCode(error.status);
+			const response = new Response(JSON.stringify({ ok: false, error: { code } }, null, 2), {
+				status: error.status,
+				headers: { 'content-type': 'application/json; charset=utf-8' },
+			});
+			return response;
 		}
-		return json({ ok: false, error: { code: 'InternalServerError' } }, { status: 500 });
+		const response = new Response(JSON.stringify({ ok: false, error: { code: 'InternalServerError' } }, null, 2), {
+			status: 500,
+			headers: { 'content-type': 'application/json; charset=utf-8' },
+		});
+		return response;
 	}
 
 	private async handleDebug() {
@@ -132,6 +163,9 @@ export class SessionsDO extends DurableObject<Env> {
 		if (!record) {
 			throw new NotFoundError('Session not found');
 		}
-		return json({ ok: true, data: { session: record } });
+		const response = new Response(JSON.stringify({ ok: true, data: { session: record } }, null, 2), {
+			headers: { 'content-type': 'application/json; charset=utf-8' },
+		});
+		return response;
 	}
 }
