@@ -1,8 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
-import type { CreateSessionInput, Env, SessionRecord } from './types';
+import type { CreateSessionInput, Env, ErrorCode, SessionRecord } from './types';
 import { SESSION_STORAGE_KEY, assertPost, json, nowSec, parseJson } from './utils';
+
+const isErrorCode = (code: string): code is ErrorCode =>
+	code === 'BadRequestError' ||
+	code === 'UnauthorizedError' ||
+	code === 'NotFoundError' ||
+	code === 'MethodNotAllowedError' ||
+	code === 'InternalServerError';
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -69,7 +76,7 @@ export class SessionsDO extends DurableObject<Env> {
 			await txn.setAlarm(exp * 1000);
 		});
 
-		return json({ ok: true, userId: record.userId, exp: record.exp }, { status: 201 });
+		return json({ ok: true, data: { userId: record.userId, exp: record.exp } }, { status: 201 });
 	}
 
 	private async handleValidate() {
@@ -87,7 +94,7 @@ export class SessionsDO extends DurableObject<Env> {
 		const updated: SessionRecord = { ...record, lastValidatedAt: nowSec() };
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
-		return json({ ok: true, userId: record.userId, exp: record.exp });
+		return json({ ok: true, data: { userId: record.userId, exp: record.exp } });
 	}
 
 	private async handleRevoke() {
@@ -103,27 +110,28 @@ export class SessionsDO extends DurableObject<Env> {
 		};
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
-		return json({ ok: true });
+		return json({ ok: true, data: {} });
 	}
 
 	private async handleDelete() {
 		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
 		await this.ctx.storage.deleteAlarm();
-		return json({ ok: true });
+		return json({ ok: true, data: {} });
 	}
 
 	private handleError(error: unknown) {
 		if (error instanceof HttpError) {
-			return json({ ok: false, reason: error.name }, { status: error.status });
+			const code = isErrorCode(error.name) ? error.name : 'InternalServerError';
+			return json({ ok: false, error: { code } }, { status: error.status });
 		}
-		return json({ ok: false, reason: 'InternalServerError' }, { status: 500 });
+		return json({ ok: false, error: { code: 'InternalServerError' } }, { status: 500 });
 	}
 
 	private async handleDebug() {
 		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
 		if (!record) {
-			return json({ ok: false, reason: 'Session not found' }, { status: 404 });
+			throw new NotFoundError('Session not found');
 		}
-		return json({ ok: true, session: record });
+		return json({ ok: true, data: { session: record } });
 	}
 }

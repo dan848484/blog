@@ -1,15 +1,24 @@
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError, InternalServerError } from './errors';
 import {
-	SessionRecord,
+	type ApiResponse,
 	type CreateSessionInput,
 	type DebugSessionInput,
+	type ErrorCode,
 	type Env,
 	type LogoutSessionInput,
+	type SessionRecord,
 	type ValidateSessionInput,
 } from './types';
 import { assertPost, buildSessionCookie, clearSessionCookie, getSessionStub, json, parseJson } from './utils';
 
 export { SessionsDO } from './sessions-do';
+
+const isErrorCode = (code: string): code is ErrorCode =>
+	code === 'BadRequestError' ||
+	code === 'UnauthorizedError' ||
+	code === 'NotFoundError' ||
+	code === 'MethodNotAllowedError' ||
+	code === 'InternalServerError';
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
@@ -39,10 +48,13 @@ export default {
 					throw new HttpError(createRes.status, 'Failed to create session');
 				}
 
-				const payload = await createRes.json<{ ok: boolean; exp: number }>();
+				const payload = await createRes.json<ApiResponse<{ userId: string; exp: number }>>();
+				if (!payload.ok) {
+					throw new InternalServerError('Failed to create session');
+				}
 				const cookie = buildSessionCookie(sessionId, body.ttlSec);
 
-				return json({ ok: true, sessionId, exp: payload.exp }, { status: 201, headers: { 'set-cookie': cookie } });
+				return json({ ok: true, data: { sessionId, exp: payload.data.exp } }, { status: 201, headers: { 'set-cookie': cookie } });
 			}
 
 			if (url.pathname === '/session/validate') {
@@ -58,8 +70,11 @@ export default {
 					throw new UnauthorizedError('Invalid session');
 				}
 
-				const payload = await validateRes.json<{ ok: boolean; userId: string; exp: number }>();
-				return json({ ok: true, userId: payload.userId, exp: payload.exp });
+				const payload = await validateRes.json<ApiResponse<{ userId: string; exp: number }>>();
+				if (!payload.ok) {
+					throw new UnauthorizedError('Invalid session');
+				}
+				return json({ ok: true, data: { userId: payload.data.userId, exp: payload.data.exp } });
 			}
 
 			if (url.pathname === '/session/logout') {
@@ -72,7 +87,7 @@ export default {
 				const stub = getSessionStub(body.session_id, env);
 				await stub.fetch('https://sessions/revoke', { method: 'POST' });
 
-				return json({ ok: true }, { headers: { 'set-cookie': clearSessionCookie() } });
+				return json({ ok: true, data: {} }, { headers: { 'set-cookie': clearSessionCookie() } });
 			}
 
 			if (url.pathname === '/session/debug') {
@@ -91,16 +106,20 @@ export default {
 							throw new InternalServerError('Failed to fetch session debug info');
 					}
 				}
-				const resBody = <{ ok: boolean; session: SessionRecord }>await debugRes.json();
-				return json({ ok: true, session: resBody.session });
+				const resBody = await debugRes.json<ApiResponse<{ session: SessionRecord }>>();
+				if (!resBody.ok) {
+					throw new InternalServerError('Failed to fetch session debug info');
+				}
+				return json({ ok: true, data: { session: resBody.data.session } });
 			}
 
 			throw new NotFoundError('Unknown route');
 		} catch (error) {
 			if (error instanceof HttpError) {
-				return json({ ok: false, reason: error.name }, { status: error.status });
+				const code = isErrorCode(error.name) ? error.name : 'InternalServerError';
+				return json({ ok: false, error: { code } }, { status: error.status });
 			}
-			return json({ ok: false, reason: 'InternalServerError' }, { status: 500 });
+			return json({ ok: false, error: { code: 'InternalServerError' } }, { status: 500 });
 		}
 	},
 } satisfies ExportedHandler<Env>;

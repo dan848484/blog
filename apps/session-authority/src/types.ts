@@ -26,6 +26,33 @@ export interface DebugSessionInput {
 	session_id: string;
 }
 
+export type ErrorCode =
+	| 'BadRequestError'
+	| 'UnauthorizedError'
+	| 'NotFoundError'
+	| 'MethodNotAllowedError'
+	| 'InternalServerError';
+
+export interface ApiSuccess<T> {
+	ok: true;
+	data: T;
+}
+
+export interface ApiFailure<C extends string = ErrorCode> {
+	ok: false;
+	error: {
+		code: C;
+		message?: string;
+	};
+}
+
+export type ApiResponse<T, C extends string = ErrorCode> = ApiSuccess<T> | ApiFailure<C>;
+
+export type CreateSessionResponse = ApiResponse<{ sessionId: string; exp: number }>;
+export type ValidateSessionResponse = ApiResponse<{ userId: string; exp: number }>;
+export type LogoutSessionResponse = ApiResponse<Record<string, never>>;
+export type DebugSessionResponse = ApiResponse<{ session: SessionRecord }>;
+
 export interface Env {
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
 }
