@@ -1,25 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
-import type { CreateSessionInput, Env, ErrorCode, SessionRecord } from './types';
-import { SESSION_STORAGE_KEY, assertPost, nowSec, parseJson } from './utils';
-
-const statusToErrorCode = (status: number): ErrorCode => {
-	switch (status) {
-		case 400:
-			return 'BadRequestError';
-		case 401:
-			return 'UnauthorizedError';
-		case 404:
-			return 'NotFoundError';
-		case 405:
-			return 'MethodNotAllowedError';
-		case 500:
-			return 'InternalServerError';
-		default:
-			return 'InternalServerError';
-	}
-};
+import type { CreateSessionInput, Env, SessionRecord } from './types';
+import { SESSION_STORAGE_KEY, assertPost, nowSec, parseJson, statusToErrorCode } from './utils';
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {

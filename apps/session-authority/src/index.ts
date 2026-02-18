@@ -3,32 +3,14 @@ import {
 	type ApiResponse,
 	type CreateSessionInput,
 	type DebugSessionInput,
-	type ErrorCode,
 	type Env,
 	type LogoutSessionInput,
 	type SessionRecord,
 	type ValidateSessionInput,
 } from './types';
-import { assertPost, getSessionStub, parseJson } from './utils';
+import { assertPost, getSessionStub, parseJson, statusToErrorCode } from './utils';
 
 export { SessionsDO } from './sessions-do';
-
-const statusToErrorCode = (status: number): ErrorCode => {
-	switch (status) {
-		case 400:
-			return 'BadRequestError';
-		case 401:
-			return 'UnauthorizedError';
-		case 404:
-			return 'NotFoundError';
-		case 405:
-			return 'MethodNotAllowedError';
-		case 500:
-			return 'InternalServerError';
-		default:
-			return 'InternalServerError';
-	}
-};
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
