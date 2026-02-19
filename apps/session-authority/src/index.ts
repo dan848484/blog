@@ -1,6 +1,6 @@
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError, InternalServerError } from './errors';
 import {
-	type ApiResponse,
+	type ApiSuccess,
 	type CreateSessionInput,
 	type DebugSessionInput,
 	type Env,
@@ -40,12 +40,9 @@ export default {
 					throw new HttpError(createRes.status, 'Failed to create session');
 				}
 
-				const payload = await createRes.json<ApiResponse<{ userId: string; exp: number }>>();
-				if (!payload.ok) {
-					throw new InternalServerError('Failed to create session');
-				}
+				const payload = await createRes.json<ApiSuccess<{ userId: string; exp: number }>>();
 
-				const response = new Response(JSON.stringify({ ok: true, data: { sessionId, exp: payload.data.exp } }, null, 2), {
+				const response = new Response(JSON.stringify({ data: { sessionId, exp: payload.data.exp } }, null, 2), {
 					status: 201,
 					headers: { 'content-type': 'application/json; charset=utf-8' },
 				});
@@ -65,11 +62,8 @@ export default {
 					throw new UnauthorizedError('Invalid session');
 				}
 
-				const payload = await validateRes.json<ApiResponse<{ userId: string; exp: number }>>();
-				if (!payload.ok) {
-					throw new UnauthorizedError('Invalid session');
-				}
-				const response = new Response(JSON.stringify({ ok: true, data: { userId: payload.data.userId, exp: payload.data.exp } }, null, 2), {
+				const payload = await validateRes.json<ApiSuccess<{ userId: string; exp: number }>>();
+				const response = new Response(JSON.stringify({ data: { userId: payload.data.userId, exp: payload.data.exp } }, null, 2), {
 					headers: { 'content-type': 'application/json; charset=utf-8' },
 				});
 				return response;
@@ -85,7 +79,7 @@ export default {
 				const stub = getSessionStub(body.session_id, env);
 				await stub.fetch('https://sessions/revoke', { method: 'POST' });
 
-				const response = new Response(JSON.stringify({ ok: true, data: {} }, null, 2), {
+				const response = new Response(JSON.stringify({ data: {} }, null, 2), {
 					headers: { 'content-type': 'application/json; charset=utf-8' },
 				});
 				return response;
@@ -107,11 +101,8 @@ export default {
 							throw new InternalServerError('Failed to fetch session debug info');
 					}
 				}
-				const resBody = await debugRes.json<ApiResponse<{ session: SessionRecord }>>();
-				if (!resBody.ok) {
-					throw new InternalServerError('Failed to fetch session debug info');
-				}
-				const response = new Response(JSON.stringify({ ok: true, data: { session: resBody.data.session } }, null, 2), {
+				const resBody = await debugRes.json<ApiSuccess<{ session: SessionRecord }>>();
+				const response = new Response(JSON.stringify({ data: { session: resBody.data.session } }, null, 2), {
 					headers: { 'content-type': 'application/json; charset=utf-8' },
 				});
 				return response;
@@ -120,14 +111,14 @@ export default {
 			throw new NotFoundError('Unknown route');
 		} catch (error) {
 			if (error instanceof HttpError) {
-				const code = statusToErrorCode(error.status);
-				const response = new Response(JSON.stringify({ ok: false, error: { code } }, null, 2), {
+				const errorCode = statusToErrorCode(error.status);
+				const response = new Response(JSON.stringify({ error: { errorCode } }, null, 2), {
 					status: error.status,
 					headers: { 'content-type': 'application/json; charset=utf-8' },
 				});
 				return response;
 			}
-			const response = new Response(JSON.stringify({ ok: false, error: { code: 'InternalServerError' } }, null, 2), {
+			const response = new Response(JSON.stringify({ error: { errorCode: 'InternalServerError' } }, null, 2), {
 				status: 500,
 				headers: { 'content-type': 'application/json; charset=utf-8' },
 			});

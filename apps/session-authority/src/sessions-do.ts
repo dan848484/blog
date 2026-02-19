@@ -69,7 +69,7 @@ export class SessionsDO extends DurableObject<Env> {
 			await txn.setAlarm(exp * 1000);
 		});
 
-		const response = new Response(JSON.stringify({ ok: true, data: { userId: record.userId, exp: record.exp } }, null, 2), {
+		const response = new Response(JSON.stringify({ data: { userId: record.userId, exp: record.exp } }, null, 2), {
 			status: 201,
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
@@ -91,7 +91,7 @@ export class SessionsDO extends DurableObject<Env> {
 		const updated: SessionRecord = { ...record, lastValidatedAt: nowSec() };
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
-		const response = new Response(JSON.stringify({ ok: true, data: { userId: record.userId, exp: record.exp } }, null, 2), {
+		const response = new Response(JSON.stringify({ data: { userId: record.userId, exp: record.exp } }, null, 2), {
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
 		return response;
@@ -110,7 +110,7 @@ export class SessionsDO extends DurableObject<Env> {
 		};
 		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
 
-		const response = new Response(JSON.stringify({ ok: true, data: {} }, null, 2), {
+		const response = new Response(JSON.stringify({ data: {} }, null, 2), {
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
 		return response;
@@ -119,7 +119,7 @@ export class SessionsDO extends DurableObject<Env> {
 	private async handleDelete() {
 		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
 		await this.ctx.storage.deleteAlarm();
-		const response = new Response(JSON.stringify({ ok: true, data: {} }, null, 2), {
+		const response = new Response(JSON.stringify({ data: {} }, null, 2), {
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
 		return response;
@@ -127,14 +127,14 @@ export class SessionsDO extends DurableObject<Env> {
 
 	private handleError(error: unknown) {
 		if (error instanceof HttpError) {
-			const code = statusToErrorCode(error.status);
-			const response = new Response(JSON.stringify({ ok: false, error: { code } }, null, 2), {
+			const errorCode = statusToErrorCode(error.status);
+			const response = new Response(JSON.stringify({ error: { errorCode } }, null, 2), {
 				status: error.status,
 				headers: { 'content-type': 'application/json; charset=utf-8' },
 			});
 			return response;
 		}
-		const response = new Response(JSON.stringify({ ok: false, error: { code: 'InternalServerError' } }, null, 2), {
+		const response = new Response(JSON.stringify({ error: { errorCode: 'InternalServerError' } }, null, 2), {
 			status: 500,
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
@@ -146,7 +146,7 @@ export class SessionsDO extends DurableObject<Env> {
 		if (!record) {
 			throw new NotFoundError('Session not found');
 		}
-		const response = new Response(JSON.stringify({ ok: true, data: { session: record } }, null, 2), {
+		const response = new Response(JSON.stringify({ data: { session: record } }, null, 2), {
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
 		return response;

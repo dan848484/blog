@@ -34,14 +34,12 @@ export type ErrorCode =
 	| 'InternalServerError';
 
 export interface ApiSuccess<T> {
-	ok: true;
 	data: T;
 }
 
 export interface ApiFailure<C extends string = ErrorCode> {
-	ok: false;
 	error: {
-		code: C;
+		errorCode: C;
 		message?: string;
 	};
 }
