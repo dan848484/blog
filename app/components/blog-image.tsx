@@ -63,7 +63,7 @@ export function BlogImage(props: BlogImageProps) {
               (loaded ? "opacity-100 " : "opacity-0 ") +
               (selectNone ? "prohibit-dragging" : "")
             }
-            onLoadingComplete={() => setLoaded(true)}
+            onLoad={() => setLoaded(true)}
             priority={true}
           />
         </div>
