@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { ArticleSkeleton } from "app/components/article-skeleton";
 import { CustomMDX } from "app/components/mdx";
 import { formatDate, getBlogPosts } from "app/blog/utils";
 import { baseUrl } from "app/sitemap";
@@ -80,7 +82,9 @@ export default function Blog({ params }) {
         <p className="text-sm text-neutral-600 dark:text-neutral-400">{formatDate(post.metadata.publishedAt)}</p>
       </div>
       <article className="prose">
-        <CustomMDX source={post.content} />
+        <Suspense fallback={<ArticleSkeleton />}>
+          <CustomMDX source={post.content} />
+        </Suspense>
       </article>
     </section>
   );
