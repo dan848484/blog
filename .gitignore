@@ -21,3 +21,5 @@
 .next/
 
 .wrangler/
+
+repomix-output.xml
