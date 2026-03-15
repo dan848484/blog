@@ -26,25 +26,17 @@ export interface DebugSessionInput {
 	session_id: string;
 }
 
-export type ErrorCode =
-	| 'BadRequestError'
-	| 'UnauthorizedError'
-	| 'NotFoundError'
-	| 'MethodNotAllowedError'
-	| 'InternalServerError';
-
 export interface ApiSuccess<T> {
 	data: T;
 }
 
-export interface ApiFailure<C extends string = ErrorCode> {
+export interface ApiFailure {
 	error: {
-		errorCode: C;
 		message?: string;
 	};
 }
 
-export type ApiResponse<T, C extends string = ErrorCode> = ApiSuccess<T> | ApiFailure<C>;
+export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
 
 export type CreateSessionResponse = ApiResponse<{ sessionId: string; exp: number }>;
 export type ValidateSessionResponse = ApiResponse<{ userId: string; exp: number }>;

@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
 import type { CreateSessionInput, Env, SessionRecord } from './types';
-import { SESSION_STORAGE_KEY, assertPost, nowSec, parseJson, statusToErrorCode } from './utils';
+import { SESSION_STORAGE_KEY, assertPost, nowSec, parseJson } from './utils';
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -127,14 +127,13 @@ export class SessionsDO extends DurableObject<Env> {
 
 	private handleError(error: unknown) {
 		if (error instanceof HttpError) {
-			const errorCode = statusToErrorCode(error.status);
-			const response = new Response(JSON.stringify({ error: { errorCode } }, null, 2), {
+			const response = new Response(JSON.stringify({ error: { message: error.message } }, null, 2), {
 				status: error.status,
 				headers: { 'content-type': 'application/json; charset=utf-8' },
 			});
 			return response;
 		}
-		const response = new Response(JSON.stringify({ error: { errorCode: 'InternalServerError' } }, null, 2), {
+		const response = new Response(JSON.stringify({ error: { message: 'Internal server error' } }, null, 2), {
 			status: 500,
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});

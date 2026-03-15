@@ -8,7 +8,7 @@ import {
 	type SessionRecord,
 	type ValidateSessionInput,
 } from './types';
-import { assertPost, getSessionStub, parseJson, statusToErrorCode } from './utils';
+import { assertPost, getSessionStub, parseJson } from './utils';
 
 export { SessionsDO } from './sessions-do';
 
@@ -111,14 +111,13 @@ export default {
 			throw new NotFoundError('Unknown route');
 		} catch (error) {
 			if (error instanceof HttpError) {
-				const errorCode = statusToErrorCode(error.status);
-				const response = new Response(JSON.stringify({ error: { errorCode } }, null, 2), {
+				const response = new Response(JSON.stringify({ error: { message: error.message } }, null, 2), {
 					status: error.status,
 					headers: { 'content-type': 'application/json; charset=utf-8' },
 				});
 				return response;
 			}
-			const response = new Response(JSON.stringify({ error: { errorCode: 'InternalServerError' } }, null, 2), {
+			const response = new Response(JSON.stringify({ error: { message: 'Internal server error' } }, null, 2), {
 				status: 500,
 				headers: { 'content-type': 'application/json; charset=utf-8' },
 			});
