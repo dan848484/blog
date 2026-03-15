@@ -1,5 +1,6 @@
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError, InternalServerError } from './errors';
 import {
+	type ApiFailure,
 	type ApiSuccess,
 	type CreateSessionInput,
 	type DebugSessionInput,
@@ -21,10 +22,10 @@ export default {
 				assertPost(request);
 				const body = await parseJson<CreateSessionInput>(request);
 				if (!body?.userId || typeof body.userId !== 'string') {
-					throw new BadRequestError('userId is required');
+					throw new BadRequestError('userId is required', 'user_id_required');
 				}
 				if (!Number.isFinite(body.ttlSec) || body.ttlSec <= 0) {
-					throw new BadRequestError('ttlSec must be a positive number');
+					throw new BadRequestError('ttlSec must be a positive number', 'ttl_sec_invalid');
 				}
 
 				// 1 session = 1 Durable Object instance
@@ -37,7 +38,7 @@ export default {
 					body: JSON.stringify(body),
 				});
 				if (!createRes.ok) {
-					throw new HttpError(createRes.status, 'Failed to create session');
+					throw new HttpError(createRes.status, 'Failed to create session', 'session_creation_failed');
 				}
 
 				const payload = await createRes.json<ApiSuccess<{ userId: string; exp: number }>>();
@@ -53,13 +54,14 @@ export default {
 				assertPost(request);
 				const body = await parseJson<ValidateSessionInput>(request);
 				if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
-					throw new BadRequestError('session_id is required');
+					throw new BadRequestError('session_id is required', 'session_id_required');
 				}
 
 				const stub = getSessionStub(body.session_id, env);
 				const validateRes = await stub.fetch('https://sessions/validate', { method: 'POST' });
 				if (!validateRes.ok) {
-					throw new UnauthorizedError('Invalid session');
+					const validateError = await validateRes.json<ApiFailure>();
+					throw new UnauthorizedError(validateError.error.message ?? 'Invalid session', validateError.error.errorType);
 				}
 
 				const payload = await validateRes.json<ApiSuccess<{ userId: string; exp: number }>>();
@@ -73,7 +75,7 @@ export default {
 				assertPost(request);
 				const body = await parseJson<LogoutSessionInput>(request);
 				if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
-					throw new BadRequestError('session_id is required');
+					throw new BadRequestError('session_id is required', 'session_id_required');
 				}
 
 				const stub = getSessionStub(body.session_id, env);
@@ -89,16 +91,16 @@ export default {
 				assertPost(request);
 				const body = await parseJson<DebugSessionInput>(request);
 				if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
-					throw new BadRequestError('session_id is required');
+					throw new BadRequestError('session_id is required', 'session_id_required');
 				}
 				const stub = getSessionStub(body.session_id, env);
 				const debugRes = await stub.fetch('https://sessions/debug', { method: 'POST' });
 				if (!debugRes.ok) {
 					switch (debugRes.status) {
 						case 404:
-							throw new NotFoundError('Session not found');
+							throw new NotFoundError('Session not found', 'session_not_found');
 						default:
-							throw new InternalServerError('Failed to fetch session debug info');
+							throw new InternalServerError('Failed to fetch session debug info', 'session_debug_fetch_failed');
 					}
 				}
 				const resBody = await debugRes.json<ApiSuccess<{ session: SessionRecord }>>();
@@ -108,19 +110,25 @@ export default {
 				return response;
 			}
 
-			throw new NotFoundError('Unknown route');
+			throw new NotFoundError('Unknown route', 'unknown_route');
 		} catch (error) {
 			if (error instanceof HttpError) {
-				const response = new Response(JSON.stringify({ error: { message: error.message } }, null, 2), {
+				const response = new Response(
+					JSON.stringify({ error: { errorType: error.errorType, message: error.message } }, null, 2),
+					{
 					status: error.status,
 					headers: { 'content-type': 'application/json; charset=utf-8' },
-				});
+					}
+				);
 				return response;
 			}
-			const response = new Response(JSON.stringify({ error: { message: 'Internal server error' } }, null, 2), {
+			const response = new Response(
+				JSON.stringify({ error: { errorType: 'internal_server_error', message: 'Internal server error' } }, null, 2),
+				{
 				status: 500,
 				headers: { 'content-type': 'application/json; charset=utf-8' },
-			});
+				}
+			);
 			return response;
 		}
 	},

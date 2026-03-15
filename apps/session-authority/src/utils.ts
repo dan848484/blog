@@ -7,7 +7,7 @@ export const nowSec = () => Math.floor(Date.now() / 1000);
 
 export const assertPost = (request: Request) => {
 	if (request.method !== 'POST') {
-		throw new MethodNotAllowedError('Only POST is supported');
+		throw new MethodNotAllowedError('Only POST is supported', 'method_not_allowed');
 	}
 };
 

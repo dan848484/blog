@@ -5,6 +5,7 @@ import type {
 	ApiSuccess,
 	CreateSessionResponse,
 	DebugSessionResponse,
+	ErrorType,
 	LogoutSessionResponse,
 	SessionRecord,
 	ValidateSessionResponse,
@@ -26,13 +27,11 @@ const getRequest = async (pathname: string) => {
 	});
 };
 
-const expectError = async (response: Response, status: number, message?: string) => {
+const expectError = async (response: Response, status: number, errorType: ErrorType) => {
 	expect(response.status).toBe(status);
 	const payload = (await response.json()) as ApiFailure;
-	expect(payload.error).toEqual({
-		message: message ?? expect.any(String),
-	});
-	expect(payload.error).not.toHaveProperty('errorCode');
+	expect(payload.error.errorType).toBe(errorType);
+	expect(payload.error.message).toEqual(expect.any(String));
 };
 
 const createSession = async (overrides?: Partial<{ userId: string; ttlSec: number }>) => {
@@ -96,32 +95,32 @@ describe('session-authority integration', () => {
 
 		it('returns 400 when userId is missing', async () => {
 			const response = await postJson('/session/create', { ttlSec: 60 });
-			await expectError(response, 400, 'userId is required');
+			await expectError(response, 400, 'user_id_required');
 		});
 
 		it('returns 400 when userId is not a string', async () => {
 			const response = await postJson('/session/create', { userId: 123, ttlSec: 60 });
-			await expectError(response, 400, 'userId is required');
+			await expectError(response, 400, 'user_id_required');
 		});
 
 		it('returns 400 when ttlSec is missing', async () => {
 			const response = await postJson('/session/create', { userId: 'user-1' });
-			await expectError(response, 400, 'ttlSec must be a positive number');
+			await expectError(response, 400, 'ttl_sec_invalid');
 		});
 
 		it('returns 400 when ttlSec is zero or less', async () => {
 			const response = await postJson('/session/create', { userId: 'user-1', ttlSec: 0 });
-			await expectError(response, 400, 'ttlSec must be a positive number');
+			await expectError(response, 400, 'ttl_sec_invalid');
 		});
 
 		it('returns 400 when ttlSec is not numeric', async () => {
 			const response = await postJson('/session/create', { userId: 'user-1', ttlSec: '60' });
-			await expectError(response, 400, 'ttlSec must be a positive number');
+			await expectError(response, 400, 'ttl_sec_invalid');
 		});
 
 		it('returns 405 for GET', async () => {
 			const response = await getRequest('/session/create');
-			await expectError(response, 405, 'Only POST is supported');
+			await expectError(response, 405, 'method_not_allowed');
 		});
 	});
 
@@ -163,17 +162,17 @@ describe('session-authority integration', () => {
 
 		it('returns 400 when session_id is missing', async () => {
 			const response = await postJson('/session/validate', {});
-			await expectError(response, 400, 'session_id is required');
+			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 400 when session_id is empty', async () => {
 			const response = await postJson('/session/validate', { session_id: '   ' });
-			await expectError(response, 400, 'session_id is required');
+			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 401 for unknown session', async () => {
 			const response = await postJson('/session/validate', { session_id: crypto.randomUUID() });
-			await expectError(response, 401, 'Invalid session');
+			await expectError(response, 401, 'session_not_found');
 		});
 
 		it('returns 401 for revoked session', async () => {
@@ -182,7 +181,7 @@ describe('session-authority integration', () => {
 			expect(logout.response.status).toBe(200);
 
 			const response = await postJson('/session/validate', { session_id: sessionId });
-			await expectError(response, 401, 'Invalid session');
+			await expectError(response, 401, 'session_revoked');
 		});
 
 		it('returns 401 after expiry alarm deletes the session', async () => {
@@ -203,15 +202,15 @@ describe('session-authority integration', () => {
 			expect(ran).toBe(true);
 
 			const validateResponse = await postJson('/session/validate', { session_id: sessionId });
-			await expectError(validateResponse, 401, 'Invalid session');
+			await expectError(validateResponse, 401, 'session_not_found');
 
 			const debugResponse = await postJson('/session/debug', { session_id: sessionId });
-			await expectError(debugResponse, 404, 'Session not found');
+			await expectError(debugResponse, 404, 'session_not_found');
 		});
 
 		it('returns 405 for GET', async () => {
 			const response = await getRequest('/session/validate');
-			await expectError(response, 405, 'Only POST is supported');
+			await expectError(response, 405, 'method_not_allowed');
 		});
 	});
 
@@ -232,17 +231,17 @@ describe('session-authority integration', () => {
 			expect(debug.payload.data.session.revokedAt).toEqual(expect.any(Number));
 
 			const validateResponse = await postJson('/session/validate', { session_id: sessionId });
-			await expectError(validateResponse, 401, 'Invalid session');
+			await expectError(validateResponse, 401, 'session_revoked');
 		});
 
 		it('returns 400 when session_id is missing', async () => {
 			const response = await postJson('/session/logout', {});
-			await expectError(response, 400, 'session_id is required');
+			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 400 when session_id is empty', async () => {
 			const response = await postJson('/session/logout', { session_id: ' ' });
-			await expectError(response, 400, 'session_id is required');
+			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns success for an unknown session with current implementation', async () => {
@@ -253,7 +252,7 @@ describe('session-authority integration', () => {
 
 		it('returns 405 for GET', async () => {
 			const response = await getRequest('/session/logout');
-			await expectError(response, 405, 'Only POST is supported');
+			await expectError(response, 405, 'method_not_allowed');
 		});
 	});
 
@@ -294,29 +293,29 @@ describe('session-authority integration', () => {
 
 		it('returns 400 when session_id is missing', async () => {
 			const response = await postJson('/session/debug', {});
-			await expectError(response, 400, 'session_id is required');
+			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 400 when session_id is empty', async () => {
 			const response = await postJson('/session/debug', { session_id: '' });
-			await expectError(response, 400, 'session_id is required');
+			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 404 for unknown session', async () => {
 			const response = await postJson('/session/debug', { session_id: crypto.randomUUID() });
-			await expectError(response, 404, 'Session not found');
+			await expectError(response, 404, 'session_not_found');
 		});
 
 		it('returns 405 for GET', async () => {
 			const response = await getRequest('/session/debug');
-			await expectError(response, 405, 'Only POST is supported');
+			await expectError(response, 405, 'method_not_allowed');
 		});
 	});
 
 	describe('unknown routes', () => {
 		it('returns 404 for unknown path', async () => {
 			const response = await postJson('/session/unknown', {});
-			await expectError(response, 404, 'Unknown route');
+			await expectError(response, 404, 'unknown_route');
 		});
 	});
 });

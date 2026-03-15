@@ -26,12 +26,27 @@ export interface DebugSessionInput {
 	session_id: string;
 }
 
+export type ErrorType =
+	| 'user_id_required'
+	| 'ttl_sec_invalid'
+	| 'session_id_required'
+	| 'method_not_allowed'
+	| 'session_not_found'
+	| 'session_revoked'
+	| 'session_expired'
+	| 'unknown_route'
+	| 'unknown_endpoint'
+	| 'session_debug_fetch_failed'
+	| 'session_creation_failed'
+	| 'internal_server_error';
+
 export interface ApiSuccess<T> {
 	data: T;
 }
 
 export interface ApiFailure {
 	error: {
+		errorType: ErrorType;
 		message?: string;
 	};
 }

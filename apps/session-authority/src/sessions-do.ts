@@ -49,10 +49,10 @@ export class SessionsDO extends DurableObject<Env> {
 	private async handleCreate(request: Request) {
 		const body = await parseJson<CreateSessionInput>(request);
 		if (!body?.userId || typeof body.userId !== 'string') {
-			throw new BadRequestError('userId is required');
+			throw new BadRequestError('userId is required', 'user_id_required');
 		}
 		if (!Number.isFinite(body.ttlSec) || body.ttlSec <= 0) {
-			throw new BadRequestError('ttlSec must be a positive number');
+			throw new BadRequestError('ttlSec must be a positive number', 'ttl_sec_invalid');
 		}
 
 		const createdAt = nowSec();
@@ -79,13 +79,13 @@ export class SessionsDO extends DurableObject<Env> {
 	private async handleValidate() {
 		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
 		if (!record) {
-			throw new UnauthorizedError('Session not found');
+			throw new UnauthorizedError('Session not found', 'session_not_found');
 		}
 		if (record.revoked) {
-			throw new UnauthorizedError('Session revoked');
+			throw new UnauthorizedError('Session revoked', 'session_revoked');
 		}
 		if (record.exp <= nowSec()) {
-			throw new UnauthorizedError('Session expired');
+			throw new UnauthorizedError('Session expired', 'session_expired');
 		}
 
 		const updated: SessionRecord = { ...record, lastValidatedAt: nowSec() };
@@ -100,7 +100,7 @@ export class SessionsDO extends DurableObject<Env> {
 	private async handleRevoke() {
 		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
 		if (!record) {
-			throw new NotFoundError('Session not found');
+			throw new NotFoundError('Session not found', 'session_not_found');
 		}
 
 		const updated: SessionRecord = {
@@ -127,23 +127,29 @@ export class SessionsDO extends DurableObject<Env> {
 
 	private handleError(error: unknown) {
 		if (error instanceof HttpError) {
-			const response = new Response(JSON.stringify({ error: { message: error.message } }, null, 2), {
+			const response = new Response(
+				JSON.stringify({ error: { errorType: error.errorType, message: error.message } }, null, 2),
+				{
 				status: error.status,
 				headers: { 'content-type': 'application/json; charset=utf-8' },
-			});
+				}
+			);
 			return response;
 		}
-		const response = new Response(JSON.stringify({ error: { message: 'Internal server error' } }, null, 2), {
+		const response = new Response(
+			JSON.stringify({ error: { errorType: 'internal_server_error', message: 'Internal server error' } }, null, 2),
+			{
 			status: 500,
 			headers: { 'content-type': 'application/json; charset=utf-8' },
-		});
+			}
+		);
 		return response;
 	}
 
 	private async handleDebug() {
 		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
 		if (!record) {
-			throw new NotFoundError('Session not found');
+			throw new NotFoundError('Session not found', 'session_not_found');
 		}
 		const response = new Response(JSON.stringify({ data: { session: record } }, null, 2), {
 			headers: { 'content-type': 'application/json; charset=utf-8' },
