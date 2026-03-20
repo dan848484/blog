@@ -1,9 +1,5 @@
 # Server-to-Server Authentication
 
-## Status
-
-proposed
-
 ## Context
 
 `session-authority` is a Cloudflare Worker that exposes session APIs such as:
