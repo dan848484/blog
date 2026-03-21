@@ -33,15 +33,11 @@ const parseAllowedRoutes = (rawAllowedRoutes: string) => {
 	return allowedRoutes;
 };
 
-const buildAuthClientConfig = ({
-	configuredClientId,
-	secret,
-	allowedRoutes,
-}: {
-	configuredClientId?: string;
-	secret?: string;
-	allowedRoutes?: string;
-}): AuthClientConfig => {
+const buildAuthClientConfig = (
+	configuredClientId?: string,
+	secret?: string,
+	allowedRoutes?: string
+): AuthClientConfig => {
 	if (configuredClientId === undefined || secret === undefined || allowedRoutes === undefined) {
 		throw new UnauthorizedError('Auth config is missing', 'auth_config_missing');
 	}
@@ -61,16 +57,16 @@ const buildAuthClientConfig = ({
 
 const getAuthClientConfig = (env: Env, clientId: string) => {
 	const clientConfigs = [
-		buildAuthClientConfig({
-			configuredClientId: env.SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID,
-			secret: env.SESSION_AUTH_CONFIG_NEXT_WEB_SECRET,
-			allowedRoutes: env.SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES,
-		}),
-		buildAuthClientConfig({
-			configuredClientId: env.SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID,
-			secret: env.SESSION_AUTH_CONFIG_OPS_TOOL_SECRET,
-			allowedRoutes: env.SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES,
-		}),
+		buildAuthClientConfig(
+			env.SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID,
+			env.SESSION_AUTH_CONFIG_NEXT_WEB_SECRET,
+			env.SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES
+		),
+		buildAuthClientConfig(
+			env.SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID,
+			env.SESSION_AUTH_CONFIG_OPS_TOOL_SECRET,
+			env.SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES
+		),
 	];
 
 	const clientConfig = clientConfigs.find((config) => config.clientId === clientId);
