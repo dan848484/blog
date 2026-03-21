@@ -69,3 +69,17 @@ pnpm --dir apps/session-authority test
 
 - Prefer changes that stay within a single project unless the task explicitly affects shared auth or API behavior.
 - When a change touches both apps, keep the contract between them explicit and verify both sides independently.
+
+## Coding Guideline
+
+Make sure you follow these guidelines when coding.
+
+### Multiple arguments are preffered instead of passing an object.
+
+```
+//NG
+func({a:"a", b:"b"});
+
+//OK
+func("a","b");
+```
