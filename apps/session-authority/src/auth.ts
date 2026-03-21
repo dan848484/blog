@@ -33,11 +33,7 @@ const parseAllowedRoutes = (rawAllowedRoutes: string) => {
 	return allowedRoutes;
 };
 
-const buildAuthClientConfig = (
-	configuredClientId?: string,
-	secret?: string,
-	allowedRoutes?: string
-): AuthClientConfig => {
+const buildAuthClientConfig = (configuredClientId?: string, secret?: string, allowedRoutes?: string): AuthClientConfig => {
 	if (configuredClientId === undefined || secret === undefined || allowedRoutes === undefined) {
 		throw new UnauthorizedError('Auth config is missing', 'auth_config_missing');
 	}
@@ -60,12 +56,12 @@ const getAuthClientConfig = (env: Env, clientId: string) => {
 		buildAuthClientConfig(
 			env.SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID,
 			env.SESSION_AUTH_CONFIG_NEXT_WEB_SECRET,
-			env.SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES
+			env.SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES,
 		),
 		buildAuthClientConfig(
 			env.SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID,
 			env.SESSION_AUTH_CONFIG_OPS_TOOL_SECRET,
-			env.SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES
+			env.SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES,
 		),
 	];
 
@@ -112,12 +108,8 @@ const validateTimestampTolerance = (timestampSec: number) => {
 	return null;
 };
 
-const importHmacKey = async (secret: string) => {
-	return crypto.subtle.importKey('raw', textEncoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-};
-
 const signCanonicalRequest = async (secret: string, canonicalRequest: string) => {
-	const key = await importHmacKey(secret);
+	const key = await crypto.subtle.importKey('raw', textEncoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 	const signature = await crypto.subtle.sign('HMAC', key, textEncoder.encode(canonicalRequest));
 	return bufferToHex(signature);
 };
@@ -147,11 +139,7 @@ const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) 
 	return null;
 };
 
-export const authenticateAndAuthorize = async (
-	request: Request,
-	env: Env,
-	pathname: string
-): Promise<AuthContext> => {
+export const authenticateAndAuthorize = async (request: Request, env: Env, pathname: string): Promise<AuthContext> => {
 	const clientId = request.headers.get(CLIENT_ID_HEADER);
 	const timestamp = request.headers.get(TIMESTAMP_HEADER);
 	const signature = request.headers.get(SIGNATURE_HEADER);
