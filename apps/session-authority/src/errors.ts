@@ -24,6 +24,12 @@ export class UnauthorizedError extends HttpError {
 	}
 }
 
+export class ForbiddenError extends HttpError {
+	constructor(message = 'Forbidden', errorType: ErrorType = 'internal_server_error') {
+		super(403, message, errorType);
+	}
+}
+
 export class NotFoundError extends HttpError {
 	constructor(message = 'Not found', errorType: ErrorType = 'internal_server_error') {
 		super(404, message, errorType);

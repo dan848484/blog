@@ -4,6 +4,57 @@ import type { SessionRecord } from '../../src/types';
 import { createSession, debugSession, expectError, get, getSessionStub, logoutSession, post, validateSession } from './test-utils';
 
 describe('session-authority integration', () => {
+	describe('server-to-server authentication', () => {
+		it('returns 401 when auth headers are missing', async () => {
+			const response = await post('/session/create', { userId: 'user-1', ttlSec: 60 }, {
+				overrideHeaders: {
+					'x-client-id': '',
+					'x-timestamp': '',
+					'x-signature': '',
+				},
+			});
+			await expectError(response, 401, 'auth_headers_missing');
+		});
+
+		it('returns 401 for an unknown client', async () => {
+			const response = await post('/session/create', { userId: 'user-1', ttlSec: 60 }, {
+				overrideHeaders: {
+					'x-client-id': 'unknown-client',
+				},
+			});
+			await expectError(response, 401, 'auth_unknown_client');
+		});
+
+		it('returns 401 when the request body is tampered after signing', async () => {
+			const response = await post('/session/create', { userId: 'user-1', ttlSec: 60 }, {
+				overrideHeaders: {
+					'x-signature': '00',
+				},
+			});
+			await expectError(response, 401, 'auth_invalid_signature');
+		});
+
+		it('returns 401 when timestamp is outside the allowed window', async () => {
+			const response = await post('/session/create', { userId: 'user-1', ttlSec: 60 }, {
+				timestamp: '1',
+			});
+			await expectError(response, 401, 'auth_invalid_timestamp');
+		});
+
+		it('returns 403 when next-web calls /session/debug', async () => {
+			const response = await post('/session/debug', { session_id: crypto.randomUUID() }, {
+				clientId: 'next-web',
+			});
+			await expectError(response, 403, 'auth_client_not_allowed');
+		});
+
+		it('allows ops-tool to call /session/debug', async () => {
+			const { sessionId } = await createSession();
+			const { response } = await debugSession(sessionId);
+			expect(response.status).toBe(200);
+		});
+	});
+
 	describe('POST /session/create', () => {
 		it('creates a session and returns sessionId and exp', async () => {
 			const payload = await createSession();
@@ -123,7 +174,7 @@ describe('session-authority integration', () => {
 			const validateResponse = await post('/session/validate', { session_id: sessionId });
 			await expectError(validateResponse, 401, 'session_not_found');
 
-			const debugResponse = await post('/session/debug', { session_id: sessionId });
+			const debugResponse = await post('/session/debug', { session_id: sessionId }, { clientId: 'ops-tool' });
 			await expectError(debugResponse, 404, 'session_not_found');
 		});
 
@@ -211,22 +262,22 @@ describe('session-authority integration', () => {
 		});
 
 		it('returns 400 when session_id is missing', async () => {
-			const response = await post('/session/debug', {});
+			const response = await post('/session/debug', {}, { clientId: 'ops-tool' });
 			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 400 when session_id is empty', async () => {
-			const response = await post('/session/debug', { session_id: '' });
+			const response = await post('/session/debug', { session_id: '' }, { clientId: 'ops-tool' });
 			await expectError(response, 400, 'session_id_required');
 		});
 
 		it('returns 404 for unknown session', async () => {
-			const response = await post('/session/debug', { session_id: crypto.randomUUID() });
+			const response = await post('/session/debug', { session_id: crypto.randomUUID() }, { clientId: 'ops-tool' });
 			await expectError(response, 404, 'session_not_found');
 		});
 
 		it('returns 405 for GET', async () => {
-			const response = await get('/session/debug');
+			const response = await get('/session/debug', { clientId: 'ops-tool' });
 			await expectError(response, 405, 'method_not_allowed');
 		});
 	});

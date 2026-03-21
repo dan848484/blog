@@ -10,19 +10,86 @@ import type {
 	ValidateSessionResponse,
 } from '../../src/types';
 
-const jsonHeaders = { 'content-type': 'application/json' };
+const CLIENT_SECRETS = {
+	'next-web': 'test-next-web-secret',
+	'ops-tool': 'test-ops-tool-secret',
+} as const;
 
-export const post = async <T>(pathname: string, body: unknown) => {
+type ClientId = keyof typeof CLIENT_SECRETS;
+
+const textEncoder = new TextEncoder();
+
+const createSignedHeaders = async ({
+	method,
+	pathname,
+	rawBody,
+	clientId = 'next-web',
+	timestamp = Math.floor(Date.now() / 1000).toString(),
+}: {
+	method: string;
+	pathname: string;
+	rawBody: string;
+	clientId?: ClientId;
+	timestamp?: string;
+}) => {
+	const secret = CLIENT_SECRETS[clientId];
+	const key = await crypto.subtle.importKey('raw', textEncoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+		'sign',
+	]);
+	const canonicalRequest = [method.toUpperCase(), pathname, timestamp, rawBody].join('\n');
+	const signatureBuffer = await crypto.subtle.sign('HMAC', key, textEncoder.encode(canonicalRequest));
+	const signature = Array.from(new Uint8Array(signatureBuffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+	return {
+		'content-type': 'application/json',
+		'x-client-id': clientId,
+		'x-timestamp': timestamp,
+		'x-signature': signature,
+	};
+};
+
+export const post = async <T>(
+	pathname: string,
+	body: unknown,
+	options?: {
+		clientId?: ClientId;
+		timestamp?: string;
+		overrideHeaders?: Record<string, string>;
+	}
+) => {
+	const rawBody = JSON.stringify(body);
+	const headers = await createSignedHeaders({
+		method: 'POST',
+		pathname,
+		rawBody,
+		clientId: options?.clientId,
+		timestamp: options?.timestamp,
+	});
+
 	return SELF.fetch(`https://example.com${pathname}`, {
 		method: 'POST',
-		headers: jsonHeaders,
-		body: JSON.stringify(body),
+		headers: {
+			...headers,
+			...options?.overrideHeaders,
+		},
+		body: rawBody,
 	});
 };
 
-export const get = async (pathname: string) => {
+export const get = async (pathname: string, options?: { clientId?: ClientId; overrideHeaders?: Record<string, string> }) => {
+	const headers = await createSignedHeaders({
+		method: 'GET',
+		pathname,
+		rawBody: '',
+		clientId: options?.clientId,
+	});
+
 	return SELF.fetch(`https://example.com${pathname}`, {
 		method: 'GET',
+		headers: {
+			...headers,
+			...options?.overrideHeaders,
+		},
 	});
 };
 
@@ -33,12 +100,19 @@ export const expectError = async (response: Response, status: number, errorType:
 	expect(payload.error.message).toEqual(expect.any(String));
 };
 
-export const createSession = async (overrides?: Partial<{ userId: string; ttlSec: number }>) => {
-	const response = await post<CreateSessionResponse>('/session/create', {
-		userId: 'user-1',
-		ttlSec: 60,
-		...overrides,
-	});
+export const createSession = async (
+	overrides?: Partial<{ userId: string; ttlSec: number }>,
+	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await post<CreateSessionResponse>(
+		'/session/create',
+		{
+			userId: 'user-1',
+			ttlSec: 60,
+			...overrides,
+		},
+		options
+	);
 
 	expect(response.status).toBe(201);
 	const payload = (await response.json()) as ApiSuccess<{ sessionId: string; exp: number }>;
@@ -48,30 +122,51 @@ export const createSession = async (overrides?: Partial<{ userId: string; ttlSec
 	return payload.data;
 };
 
-export const validateSession = async (sessionId: string) => {
-	const response = await post<ValidateSessionResponse>('/session/validate', {
-		session_id: sessionId,
-	});
+export const validateSession = async (
+	sessionId: string,
+	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await post<ValidateSessionResponse>(
+		'/session/validate',
+		{
+			session_id: sessionId,
+		},
+		options
+	);
 	return {
 		response,
 		payload: (await response.json()) as ValidateSessionResponse,
 	};
 };
 
-export const logoutSession = async (sessionId: string) => {
-	const response = await post<LogoutSessionResponse>('/session/logout', {
-		session_id: sessionId,
-	});
+export const logoutSession = async (
+	sessionId: string,
+	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await post<LogoutSessionResponse>(
+		'/session/logout',
+		{
+			session_id: sessionId,
+		},
+		options
+	);
 	return {
 		response,
 		payload: (await response.json()) as LogoutSessionResponse,
 	};
 };
 
-export const debugSession = async (sessionId: string) => {
-	const response = await post<DebugSessionResponse>('/session/debug', {
-		session_id: sessionId,
-	});
+export const debugSession = async (
+	sessionId: string,
+	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await post<DebugSessionResponse>(
+		'/session/debug',
+		{
+			session_id: sessionId,
+		},
+		{ clientId: 'ops-tool', ...options }
+	);
 	return {
 		response,
 		payload: (await response.json()) as DebugSessionResponse,

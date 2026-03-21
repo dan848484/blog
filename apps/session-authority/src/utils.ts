@@ -15,6 +15,10 @@ export const parseJson = async <T>(request: Request): Promise<T> => {
 	return (await request.json()) as T;
 };
 
+export const parseJsonString = <T>(rawBody: string): T => {
+	return JSON.parse(rawBody) as T;
+};
+
 export const getSessionStub = (sessionId: string, env: Env) => {
 	const id = env.SESSIONS.idFromName(sessionId);
 	return env.SESSIONS.get(id);

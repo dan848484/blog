@@ -31,6 +31,13 @@ export type ErrorType =
 	| 'ttl_sec_invalid'
 	| 'session_id_required'
 	| 'method_not_allowed'
+	| 'auth_headers_missing'
+	| 'auth_invalid_timestamp'
+	| 'auth_invalid_signature'
+	| 'auth_unknown_client'
+	| 'auth_client_not_allowed'
+	| 'auth_config_missing'
+	| 'auth_config_invalid'
 	| 'session_not_found'
 	| 'session_revoked'
 	| 'session_expired'
@@ -60,4 +67,11 @@ export type DebugSessionResponse = ApiResponse<{ session: SessionRecord }>;
 
 export interface Env {
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
+	SESSION_AUTH_CONFIG: string;
 }
+
+export type RouteHandler = (request: Request, env: Env, rawBody: string) => Promise<Response>;
+
+export type RouteDefinition = {
+	handler: RouteHandler;
+};
