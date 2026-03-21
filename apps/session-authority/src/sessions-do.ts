@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
 import type { CreateSessionInput, Env, SessionRecord } from './types';
-import { SESSION_STORAGE_KEY, assertPost, nowSec, parseJson } from './utils';
+import { SESSION_STORAGE_KEY, nowSec, parseJson, validatePostMethod } from './utils';
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -24,7 +24,11 @@ export class SessionsDO extends DurableObject<Env> {
 
 	async fetch(request: Request): Promise<Response> {
 		try {
-			assertPost(request);
+			const methodError = validatePostMethod(request);
+			if (methodError) {
+				throw methodError;
+			}
+
 			const url = new URL(request.url);
 
 			switch (url.pathname) {

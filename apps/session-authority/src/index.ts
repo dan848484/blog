@@ -11,7 +11,7 @@ import {
 	type ValidateSessionInput,
 	type RouteDefinition,
 } from './types';
-import { assertPost, getSessionStub, parseJsonString } from './utils';
+import { getSessionStub, parseJsonString, validatePostMethod } from './utils';
 
 export { SessionsDO } from './sessions-do';
 
@@ -115,7 +115,11 @@ export default {
 				throw new NotFoundError('Unknown route', 'unknown_route');
 			}
 
-			assertPost(request);
+			const methodError = validatePostMethod(request);
+			if (methodError) {
+				throw methodError;
+			}
+
 			const authContext = await authenticateAndAuthorize(request, env, url.pathname);
 			return await route.handler(request, env, authContext.rawBody);
 		} catch (error) {

@@ -108,10 +108,12 @@ const parseTimestamp = (timestamp: string) => {
 	return timestampSec;
 };
 
-const assertTimestampWithinTolerance = (timestampSec: number) => {
+const validateTimestampTolerance = (timestampSec: number) => {
 	if (Math.abs(nowSec() - timestampSec) > TIMESTAMP_TOLERANCE_SEC) {
-		throw new UnauthorizedError('Invalid timestamp', 'auth_invalid_timestamp');
+		return new UnauthorizedError('Invalid timestamp', 'auth_invalid_timestamp');
 	}
+
+	return null;
 };
 
 const importHmacKey = async (secret: string) => {
@@ -141,10 +143,12 @@ const constantTimeEqual = (left: string, right: string) => {
 	return mismatch === 0;
 };
 
-const assertAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
+const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
 	if (!clientConfig.allowedRoutes.includes(pathname)) {
-		throw new ForbiddenError('Client is not allowed to access this route', 'auth_client_not_allowed');
+		return new ForbiddenError('Client is not allowed to access this route', 'auth_client_not_allowed');
 	}
+
+	return null;
 };
 
 export const authenticateAndAuthorize = async (
@@ -161,10 +165,16 @@ export const authenticateAndAuthorize = async (
 	}
 
 	const timestampSec = parseTimestamp(timestamp);
-	assertTimestampWithinTolerance(timestampSec);
+	const timestampError = validateTimestampTolerance(timestampSec);
+	if (timestampError) {
+		throw timestampError;
+	}
 
 	const clientConfig = getAuthClientConfig(env, clientId);
-	assertAllowedRoute(pathname, clientConfig);
+	const routeError = validateAllowedRoute(pathname, clientConfig);
+	if (routeError) {
+		throw routeError;
+	}
 
 	const rawBody = await request.text();
 	const canonicalRequest = createCanonicalRequest({
