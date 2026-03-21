@@ -67,7 +67,12 @@ export type DebugSessionResponse = ApiResponse<{ session: SessionRecord }>;
 
 export interface Env {
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
-	SESSION_AUTH_CONFIG: string;
+	SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID: string;
+	SESSION_AUTH_CONFIG_NEXT_WEB_SECRET: string;
+	SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES: string;
+	SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID: string;
+	SESSION_AUTH_CONFIG_OPS_TOOL_SECRET: string;
+	SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES: string;
 }
 
 export type RouteHandler = (request: Request, env: Env, rawBody: string) => Promise<Response>;

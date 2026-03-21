@@ -8,12 +8,9 @@ const SIGNATURE_HEADER = 'x-signature';
 const TIMESTAMP_TOLERANCE_SEC = 60 * 5;
 
 type AuthClientConfig = {
+	clientId: string;
 	secret: string;
 	allowedRoutes: string[];
-};
-
-type AuthConfig = {
-	clients: Record<string, AuthClientConfig>;
 };
 
 export type AuthContext = {
@@ -23,49 +20,60 @@ export type AuthContext = {
 
 const textEncoder = new TextEncoder();
 
-const parseAuthConfig = (rawConfig: string): AuthConfig => {
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(rawConfig);
-	} catch {
+const parseAllowedRoutes = (rawAllowedRoutes: string) => {
+	const allowedRoutes = rawAllowedRoutes
+		.split(',')
+		.map((route) => route.trim())
+		.filter((route) => route.length > 0);
+
+	if (allowedRoutes.length === 0) {
 		throw new UnauthorizedError('Auth config is invalid', 'auth_config_invalid');
 	}
 
-	if (!parsed || typeof parsed !== 'object' || !('clients' in parsed)) {
-		throw new UnauthorizedError('Auth config is invalid', 'auth_config_invalid');
-	}
-
-	const clients = (parsed as { clients?: unknown }).clients;
-	if (!clients || typeof clients !== 'object') {
-		throw new UnauthorizedError('Auth config is invalid', 'auth_config_invalid');
-	}
-
-	for (const [clientId, clientConfig] of Object.entries(clients)) {
-		if (!clientConfig || typeof clientConfig !== 'object') {
-			throw new UnauthorizedError(`Auth config for ${clientId} is invalid`, 'auth_config_invalid');
-		}
-
-		const secret = (clientConfig as { secret?: unknown }).secret;
-		const allowedRoutes = (clientConfig as { allowedRoutes?: unknown }).allowedRoutes;
-		if (typeof secret !== 'string' || secret.length === 0 || !Array.isArray(allowedRoutes)) {
-			throw new UnauthorizedError(`Auth config for ${clientId} is invalid`, 'auth_config_invalid');
-		}
-
-		if (allowedRoutes.some((route) => typeof route !== 'string' || route.length === 0)) {
-			throw new UnauthorizedError(`Auth config for ${clientId} is invalid`, 'auth_config_invalid');
-		}
-	}
-
-	return parsed as AuthConfig;
+	return allowedRoutes;
 };
 
-const getAuthClientConfig = (env: Env, clientId: string) => {
-	if (!env.SESSION_AUTH_CONFIG) {
+const buildAuthClientConfig = ({
+	configuredClientId,
+	secret,
+	allowedRoutes,
+}: {
+	configuredClientId?: string;
+	secret?: string;
+	allowedRoutes?: string;
+}): AuthClientConfig => {
+	if (configuredClientId === undefined || secret === undefined || allowedRoutes === undefined) {
 		throw new UnauthorizedError('Auth config is missing', 'auth_config_missing');
 	}
 
-	const authConfig = parseAuthConfig(env.SESSION_AUTH_CONFIG);
-	const clientConfig = authConfig.clients[clientId];
+	const normalizedClientId = configuredClientId.trim();
+	const normalizedSecret = secret.trim();
+	if (normalizedClientId.length === 0 || normalizedSecret.length === 0) {
+		throw new UnauthorizedError('Auth config is invalid', 'auth_config_invalid');
+	}
+
+	return {
+		clientId: normalizedClientId,
+		secret: normalizedSecret,
+		allowedRoutes: parseAllowedRoutes(allowedRoutes),
+	};
+};
+
+const getAuthClientConfig = (env: Env, clientId: string) => {
+	const clientConfigs = [
+		buildAuthClientConfig({
+			configuredClientId: env.SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID,
+			secret: env.SESSION_AUTH_CONFIG_NEXT_WEB_SECRET,
+			allowedRoutes: env.SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES,
+		}),
+		buildAuthClientConfig({
+			configuredClientId: env.SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID,
+			secret: env.SESSION_AUTH_CONFIG_OPS_TOOL_SECRET,
+			allowedRoutes: env.SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES,
+		}),
+	];
+
+	const clientConfig = clientConfigs.find((config) => config.clientId === clientId);
 	if (!clientConfig) {
 		throw new UnauthorizedError('Unknown client', 'auth_unknown_client');
 	}
