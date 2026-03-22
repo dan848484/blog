@@ -108,14 +108,15 @@ const bufferToHex = (buffer: ArrayBuffer) => {
 	return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
+// Compare signatures without early exit so timing differences don't leak partial-match information.
 const constantTimeEqual = (left: string, right: string) => {
 	if (left.length !== right.length) {
 		return false;
 	}
 
 	let mismatch = 0;
-	for (let index = 0; index < left.length; index += 1) {
-		mismatch |= left.charCodeAt(index) ^ right.charCodeAt(index);
+	for (let i = 0; i < left.length; i += 1) {
+		mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
 	}
 
 	return mismatch === 0;
