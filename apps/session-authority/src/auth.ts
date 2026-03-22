@@ -73,17 +73,7 @@ const getAuthClientConfig = (env: Env, clientId: string) => {
 	return clientConfig;
 };
 
-const createCanonicalRequest = ({
-	method,
-	pathname,
-	timestamp,
-	rawBody,
-}: {
-	method: string;
-	pathname: string;
-	timestamp: string;
-	rawBody: string;
-}) => {
+const createCanonicalRequest = (method: string, pathname: string, timestamp: string, rawBody: string) => {
 	return [method.toUpperCase(), pathname, timestamp, rawBody].join('\n');
 };
 
@@ -161,12 +151,7 @@ export const authenticateAndAuthorize = async (request: Request, env: Env, pathn
 	}
 
 	const rawBody = await request.text();
-	const canonicalRequest = createCanonicalRequest({
-		method: request.method,
-		pathname,
-		timestamp,
-		rawBody,
-	});
+	const canonicalRequest = createCanonicalRequest(request.method, pathname, timestamp, rawBody);
 	const expectedSignature = await signCanonicalRequest(clientConfig.secret, canonicalRequest);
 	if (!constantTimeEqual(signature, expectedSignature)) {
 		throw new UnauthorizedError('Invalid signature', 'auth_invalid_signature');
