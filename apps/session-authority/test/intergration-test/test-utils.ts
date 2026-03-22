@@ -9,13 +9,7 @@ import type {
 	LogoutSessionResponse,
 	ValidateSessionResponse,
 } from '../../src/types';
-
-const CLIENT_SECRETS = {
-	'next-web': 'test-next-web-secret',
-	'ops-tool': 'test-ops-tool-secret',
-} as const;
-
-type ClientId = keyof typeof CLIENT_SECRETS;
+import { TEST_AUTH_CLIENT_CONFIGS, type TestClientId } from './test-auth-config';
 
 const textEncoder = new TextEncoder();
 
@@ -29,10 +23,10 @@ const createSignedHeaders = async ({
 	method: string;
 	pathname: string;
 	rawBody: string;
-	clientId?: ClientId;
+	clientId?: TestClientId;
 	timestamp?: string;
 }) => {
-	const secret = CLIENT_SECRETS[clientId];
+	const secret = TEST_AUTH_CLIENT_CONFIGS[clientId].secret;
 	const key = await crypto.subtle.importKey('raw', textEncoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
 		'sign',
 	]);
@@ -52,7 +46,7 @@ export const post = async <T>(
 	pathname: string,
 	body: unknown,
 	options?: {
-		clientId?: ClientId;
+		clientId?: TestClientId;
 		timestamp?: string;
 		overrideHeaders?: Record<string, string>;
 	}
@@ -76,7 +70,10 @@ export const post = async <T>(
 	});
 };
 
-export const get = async (pathname: string, options?: { clientId?: ClientId; overrideHeaders?: Record<string, string> }) => {
+export const get = async (
+	pathname: string,
+	options?: { clientId?: TestClientId; overrideHeaders?: Record<string, string> }
+) => {
 	const headers = await createSignedHeaders({
 		method: 'GET',
 		pathname,
@@ -102,7 +99,7 @@ export const expectError = async (response: Response, status: number, errorType:
 
 export const createSession = async (
 	overrides?: Partial<{ userId: string; ttlSec: number }>,
-	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
 ) => {
 	const response = await post<CreateSessionResponse>(
 		'/session/create',
@@ -124,7 +121,7 @@ export const createSession = async (
 
 export const validateSession = async (
 	sessionId: string,
-	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
 ) => {
 	const response = await post<ValidateSessionResponse>(
 		'/session/validate',
@@ -141,7 +138,7 @@ export const validateSession = async (
 
 export const logoutSession = async (
 	sessionId: string,
-	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
 ) => {
 	const response = await post<LogoutSessionResponse>(
 		'/session/logout',
@@ -158,7 +155,7 @@ export const logoutSession = async (
 
 export const debugSession = async (
 	sessionId: string,
-	options?: { clientId?: ClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
 ) => {
 	const response = await post<DebugSessionResponse>(
 		'/session/debug',
