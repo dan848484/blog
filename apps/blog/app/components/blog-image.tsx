@@ -5,16 +5,40 @@ import { useState } from "react";
 export interface BlogImageProps {
   src: string;
   alt: string;
-  width: number;
-  height: number;
+  width?: number | string;
+  height?: number | string;
   caption?: string;
   selectNone?: boolean;
   hideShadow?: boolean;
 }
 
+const DEFAULT_IMAGE_WIDTH = 3020;
+const DEFAULT_IMAGE_HEIGHT = 4030;
+
+function normalizeDimension(
+  value: number | string | undefined,
+  fallback: number,
+  label: "width" | "height",
+  src: string,
+) {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+
+  if (typeof value === "string" && /^[0-9]+$/.test(value)) {
+    return Number.parseInt(value, 10);
+  }
+
+  console.warn(`BlogImage: invalid ${label} for "${src}". Falling back to ${fallback}.`, { value });
+  return fallback;
+}
+
 export function BlogImage(props: BlogImageProps) {
   const { src, alt, width, height, caption, selectNone, hideShadow } = props;
   const [loaded, setLoaded] = useState(false);
+  const normalizedWidth = normalizeDimension(width, DEFAULT_IMAGE_WIDTH, "width", src);
+  const normalizedHeight = normalizeDimension(height, DEFAULT_IMAGE_HEIGHT, "height", src);
+
   return (
     <figure className="mx-auto my-6 w-fit">
       <div
@@ -32,14 +56,14 @@ export function BlogImage(props: BlogImageProps) {
           <Image
             src={src}
             alt={alt}
-            width={width}
-            height={height}
+            width={normalizedWidth}
+            height={normalizedHeight}
             className={
               "rounded-lg object-cover w-auto max-h-[600px] transition-opacity duration-300 " +
               (loaded ? "opacity-100 " : "opacity-0 ") +
               (selectNone ? "prohibit-dragging" : "")
             }
-            onLoadingComplete={() => setLoaded(true)}
+            onLoad={() => setLoaded(true)}
             priority={true}
           />
         </div>
