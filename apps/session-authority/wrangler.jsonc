@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "durable-object-starter",
+	"name": "session-authority",
 	"compatibility_date": "2026-01-25",
 	"main": "src/index.ts",
 	"durable_objects": {
