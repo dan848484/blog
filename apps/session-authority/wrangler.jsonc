@@ -1,0 +1,20 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "session-authority",
+	"compatibility_date": "2026-01-25",
+	"main": "src/index.ts",
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "SESSIONS",
+				"class_name": "SessionsDO",
+			},
+		],
+	},
+	"migrations": [
+		{
+			"tag": "v2",
+			"new_sqlite_classes": ["SessionsDO"],
+		},
+	],
+}
