@@ -45,4 +45,4 @@ jobs:
         run: pnpm --dir apps/session-authority test
 
       - name: Deploy session-authority
-        run: pnpm --dir apps/session-authority deploy
+        run: pnpm --dir apps/session-authority run deploy
