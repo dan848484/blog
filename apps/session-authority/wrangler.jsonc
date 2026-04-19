@@ -14,7 +14,17 @@
 	"migrations": [
 		{
 			"tag": "v2",
-			"new_sqlite_classes": ["SessionsDO"],
+			"new_sqlite_classes": [
+				"SessionsDO"
+			],
 		},
+	],
+	"d1_databases": [
+		{
+			"binding": "USERS_DB",
+			"database_name": "users",
+			// Replace this after creating the new shared D1 database.
+			"database_id": "00000000-0000-0000-0000-000000000000"
+		}
 	],
 }
