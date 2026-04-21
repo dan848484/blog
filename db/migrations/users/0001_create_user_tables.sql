@@ -25,7 +25,6 @@ CREATE TABLE user_identities (
 	provider TEXT NOT NULL,
 	provider_user_id TEXT NOT NULL,
 	email TEXT,
-	email_verified INTEGER NOT NULL DEFAULT 0,
 	created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	last_login_at TEXT,
