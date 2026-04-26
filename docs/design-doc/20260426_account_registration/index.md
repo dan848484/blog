@@ -109,9 +109,9 @@ The users domain will use separate D1 databases per environment.
 
 The preferred database names are:
 
-- `users-dev`
-- `users-stg`
-- `users-prod`
+- `accounts-dev-db`
+- `accounts-stg-db`
+- `accounts-prod-db`
 
 Each environment-specific database contains the same schema:
 
@@ -127,20 +127,20 @@ Environment separation happens at the database level, not in table names.
 Example structure:
 
 ```txt
-users-dev database:
+accounts-dev-db database:
   users
   user_identities
 
-users-stg database:
+accounts-stg-db database:
   users
   user_identities
 
-users-prod database:
+accounts-prod-db database:
   users
   user_identities
 ```
 
-In Phase 1, `session-authority` writes to the users database for the current environment. Next.js still calls `session-authority` and does not write to D1 directly.
+In Phase 1, `session-authority` writes to the account database for the current environment. Next.js still calls `session-authority` and does not write to D1 directly.
 
 This topology is preferred because it:
 

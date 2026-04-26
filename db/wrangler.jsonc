@@ -1,14 +1,35 @@
 {
-	"$schema": "../apps/session-authority/node_modules/wrangler/config-schema.json",
-	"name": "users-db",
-	"compatibility_date": "2026-01-25",
-	"d1_databases": [
-		{
-			"binding": "USERS_DB",
-			"database_name": "users",
-			// Replace this after creating the new shared D1 database.
-			"database_id": "00000000-0000-0000-0000-000000000000",
-			"migrations_dir": "migrations/users"
-		}
-	]
+  "$schema": "../apps/session-authority/node_modules/wrangler/config-schema.json",
+  "name": "accounts-db",
+  "compatibility_date": "2026-01-25",
+  "d1_databases": [
+    {
+      "binding": "ACCOUNTS_DB",
+      "database_name": "accounts-dev-db",
+      "database_id": "13e990bb-368c-43f1-a40b-74a34d80ae56",
+      "migrations_dir": "migrations/users",
+    }
+  ],
+  "env": {
+    "stg": {
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS_DB",
+          "database_name": "accounts-stg-db",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations/users"
+        }
+      ]
+    },
+    "prod": {
+      "d1_databases": [
+        {
+          "binding": "ACCOUNTS_DB",
+          "database_name": "accounts-prod-db",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations/users"
+        }
+      ]
+    }
+  }
 }
