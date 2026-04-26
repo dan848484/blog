@@ -103,6 +103,68 @@ Phase 1 relies on the following D1 assumptions:
 
 These rules allow the system to resume an unfinished registration safely and prevent the same external identity from being attached to multiple users.
 
+### Database Topology
+
+The users domain will use separate D1 databases per environment.
+
+The preferred database names are:
+
+- `users-dev`
+- `users-stg`
+- `users-prod`
+
+Each environment-specific database contains the same schema:
+
+- `users`
+- `user_identities`
+
+The shared migrations for this schema remain under:
+
+- `db/migrations/users/`
+
+Environment separation happens at the database level, not in table names.
+
+Example structure:
+
+```txt
+users-dev database:
+  users
+  user_identities
+
+users-stg database:
+  users
+  user_identities
+
+users-prod database:
+  users
+  user_identities
+```
+
+In Phase 1, `session-authority` writes to the users database for the current environment. Next.js still calls `session-authority` and does not write to D1 directly.
+
+This topology is preferred because it:
+
+- reduces the risk of cross-environment accidents
+- keeps migrations reusable across environments
+- keeps SQL simpler by using environment-neutral table names
+- aligns with D1's small-database model and per-database 10 GB limit
+- leaves room to add more domain-specific databases later, such as `billing-prod` or `audit-prod`
+
+The following naming approach is intentionally not chosen:
+
+- `prod_user`
+- `dev_user`
+- `stg_user`
+- `prod_billing`
+
+That approach makes schema names and SQL environment-dependent and becomes harder to evolve as the system grows.
+
+If we need further separation in the future, the order of expansion is:
+
+1. separate by environment
+2. add more domain-specific databases as needed
+3. only consider tenant- or entity-level fragmentation when there is a concrete scaling need
+
 ## Phase 2
 
 Phase 2 extracts account behavior into an independent Account backend component.
