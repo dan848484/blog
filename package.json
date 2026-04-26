@@ -2,10 +2,14 @@
   "name": "blog",
   "private": true,
   "scripts": {
-    "db:users:migrations:list:local": "cd db && pnpm --dir ../apps/session-authority exec wrangler --config wrangler.jsonc d1 migrations list users --local",
-    "db:users:migrations:apply:local": "cd db && pnpm --dir ../apps/session-authority exec wrangler --config wrangler.jsonc d1 migrations apply users --local",
-    "db:users:migrations:list:remote": "cd db && pnpm --dir ../apps/session-authority exec wrangler --config wrangler.jsonc d1 migrations list users --remote",
-    "db:users:migrations:apply:remote": "cd db && pnpm --dir ../apps/session-authority exec wrangler --config wrangler.jsonc d1 migrations apply users --remote"
+    "db:users:create": "pnpm exec wrangler --config db/wrangler.jsonc d1 create users",
+    "db:users:migrations:list:local": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list users --local",
+    "db:users:migrations:apply:local": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply users --local",
+    "db:users:migrations:list:remote": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list users --remote",
+    "db:users:migrations:apply:remote": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply users --remote"
   },
-  "packageManager": "pnpm@10.23.0"
+  "packageManager": "pnpm@10.23.0",
+  "devDependencies": {
+    "wrangler": "^4.51.0"
+  }
 }
