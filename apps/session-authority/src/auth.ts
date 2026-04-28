@@ -123,7 +123,14 @@ const constantTimeEqual = (left: string, right: string) => {
 };
 
 const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
-	if (!clientConfig.allowedRoutes.includes(pathname)) {
+	const isAllowed = clientConfig.allowedRoutes.some((route) => {
+		if (route.endsWith('*')) {
+			return pathname.startsWith(route.slice(0, -1));
+		}
+		return route === pathname;
+	});
+
+	if (!isAllowed) {
 		return new ForbiddenError('Client is not allowed to access this route', 'auth_client_not_allowed');
 	}
 

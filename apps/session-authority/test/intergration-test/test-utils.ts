@@ -1,12 +1,17 @@
 import { env, SELF } from 'cloudflare:test';
 import { expect } from 'vitest';
 import type {
+	AccountPayload,
 	ApiFailure,
 	ApiSuccess,
 	CreateSessionResponse,
+	DeleteAccountResponse,
 	DebugSessionResponse,
 	ErrorType,
+	GetAccountResponse,
 	LogoutSessionResponse,
+	RegisterAccountResponse,
+	UpdateAccountResponse,
 	ValidateSessionResponse,
 } from '../../src/types';
 import { TEST_AUTH_CLIENT_CONFIGS, type TestClientId } from './test-auth-config';
@@ -72,17 +77,71 @@ export const post = async <T>(
 
 export const get = async (
 	pathname: string,
-	options?: { clientId?: TestClientId; overrideHeaders?: Record<string, string> }
+	options?: { clientId?: TestClientId; overrideHeaders?: Record<string, string>; timestamp?: string }
 ) => {
 	const headers = await createSignedHeaders({
 		method: 'GET',
 		pathname,
 		rawBody: '',
 		clientId: options?.clientId,
+		timestamp: options?.timestamp,
 	});
 
 	return SELF.fetch(`https://example.com${pathname}`, {
 		method: 'GET',
+		headers: {
+			...headers,
+			...options?.overrideHeaders,
+		},
+	});
+};
+
+export const put = async <T>(
+	pathname: string,
+	body: unknown,
+	options?: {
+		clientId?: TestClientId;
+		timestamp?: string;
+		overrideHeaders?: Record<string, string>;
+	}
+) => {
+	const rawBody = JSON.stringify(body);
+	const headers = await createSignedHeaders({
+		method: 'PUT',
+		pathname,
+		rawBody,
+		clientId: options?.clientId,
+		timestamp: options?.timestamp,
+	});
+
+	return SELF.fetch(`https://example.com${pathname}`, {
+		method: 'PUT',
+		headers: {
+			...headers,
+			...options?.overrideHeaders,
+		},
+		body: rawBody,
+	});
+};
+
+export const del = async (
+	pathname: string,
+	options?: {
+		clientId?: TestClientId;
+		timestamp?: string;
+		overrideHeaders?: Record<string, string>;
+	}
+) => {
+	const headers = await createSignedHeaders({
+		method: 'DELETE',
+		pathname,
+		rawBody: '',
+		clientId: options?.clientId,
+		timestamp: options?.timestamp,
+	});
+
+	return SELF.fetch(`https://example.com${pathname}`, {
+		method: 'DELETE',
 		headers: {
 			...headers,
 			...options?.overrideHeaders,
@@ -173,4 +232,98 @@ export const debugSession = async (
 export const getSessionStub = (sessionId: string) => {
 	const id = env.SESSIONS.idFromName(sessionId);
 	return env.SESSIONS.get(id);
+};
+
+export const ensureAccountsSchema = async () => {
+	await env.ACCOUNTS_DB.batch([
+		env.ACCOUNTS_DB.prepare(`CREATE TABLE IF NOT EXISTS users (
+			id INTEGER PRIMARY KEY,
+			public_id TEXT NOT NULL UNIQUE,
+			state TEXT NOT NULL DEFAULT 'onboarding' CHECK (
+				state IN ('onboarding', 'active', 'suspended', 'deleted')
+			),
+			display_name TEXT,
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			activated_at TEXT,
+			suspended_at TEXT,
+			deleted_at TEXT
+		)`),
+		env.ACCOUNTS_DB.prepare(`CREATE INDEX IF NOT EXISTS users_state_idx ON users (state)`),
+		env.ACCOUNTS_DB.prepare(`CREATE TABLE IF NOT EXISTS user_identities (
+			id INTEGER PRIMARY KEY,
+			user_id INTEGER NOT NULL,
+			provider TEXT NOT NULL,
+			provider_user_id TEXT NOT NULL,
+			email TEXT,
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			last_login_at TEXT,
+			FOREIGN KEY (user_id) REFERENCES users (id),
+			UNIQUE (provider, provider_user_id)
+		)`),
+		env.ACCOUNTS_DB.prepare(`CREATE INDEX IF NOT EXISTS user_identities_user_id_idx ON user_identities (user_id)`),
+	]);
+};
+
+export const resetAccountsDb = async () => {
+	await ensureAccountsSchema();
+	await env.ACCOUNTS_DB.batch([
+		env.ACCOUNTS_DB.prepare(`DELETE FROM user_identities`),
+		env.ACCOUNTS_DB.prepare(`DELETE FROM users`),
+	]);
+};
+
+export const getAccountByIdentity = async (
+	provider: string,
+	providerUserId: string,
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const pathname = `/accounts/${encodeURIComponent(provider)}/${encodeURIComponent(providerUserId)}`;
+	const response = await get(pathname, options);
+	return {
+		response,
+		payload: (await response.clone().json()) as GetAccountResponse,
+	};
+};
+
+export const registerAccount = async (
+	body: { provider: string; provider_user_id: string },
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await post<RegisterAccountResponse>('/accounts', body, options);
+	return {
+		response,
+		payload: (await response.clone().json()) as RegisterAccountResponse,
+	};
+};
+
+export const updateAccount = async (
+	accountId: string,
+	body: { display_name: string },
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await put<UpdateAccountResponse>(`/accounts/${accountId}`, body, options);
+	return {
+		response,
+		payload: (await response.clone().json()) as UpdateAccountResponse,
+	};
+};
+
+export const deleteAccount = async (
+	accountId: string,
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await del(`/accounts/${accountId}`, options);
+	return {
+		response,
+		payload: (await response.clone().json()) as DeleteAccountResponse,
+	};
+};
+
+export const expectAccountPayload = (account: AccountPayload) => {
+	expect(account.accountId).toEqual(expect.any(String));
+	expect(account.state).toEqual(expect.any(String));
+	expect(account.createdAt).toEqual(expect.any(String));
+	expect(account.updatedAt).toEqual(expect.any(String));
 };

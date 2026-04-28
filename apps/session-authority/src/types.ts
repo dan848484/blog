@@ -26,10 +26,36 @@ export interface DebugSessionInput {
 	session_id: string;
 }
 
+export interface RegisterAccountInput {
+	provider: string;
+	provider_user_id: string;
+}
+
+export interface UpdateAccountInput {
+	display_name: string;
+}
+
+export interface AccountPayload {
+	accountId: string;
+	state: 'onboarding' | 'active' | 'suspended' | 'deleted';
+	displayName: string | null;
+	createdAt: string;
+	updatedAt: string;
+	activatedAt: string | null;
+	deletedAt: string | null;
+}
+
 export type ErrorType =
 	| 'user_id_required'
 	| 'ttl_sec_invalid'
 	| 'session_id_required'
+	| 'provider_required'
+	| 'provider_user_id_required'
+	| 'account_id_required'
+	| 'display_name_required'
+	| 'account_not_found'
+	| 'account_deleted'
+	| 'account_registration_failed'
 	| 'method_not_allowed'
 	| 'auth_headers_missing'
 	| 'auth_invalid_timestamp'
@@ -64,8 +90,13 @@ export type CreateSessionResponse = ApiResponse<{ sessionId: string; exp: number
 export type ValidateSessionResponse = ApiResponse<{ userId: string; exp: number }>;
 export type LogoutSessionResponse = ApiResponse<Record<string, never>>;
 export type DebugSessionResponse = ApiResponse<{ session: SessionRecord }>;
+export type GetAccountResponse = ApiResponse<{ account: AccountPayload }>;
+export type RegisterAccountResponse = ApiResponse<{ account: AccountPayload }>;
+export type UpdateAccountResponse = ApiResponse<{ account: AccountPayload }>;
+export type DeleteAccountResponse = ApiResponse<Record<string, never>>;
 
 export interface Env {
+	ACCOUNTS_DB: D1Database;
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
 	SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID: string;
 	SESSION_AUTH_CONFIG_NEXT_WEB_SECRET: string;
@@ -75,8 +106,16 @@ export interface Env {
 	SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES: string;
 }
 
-export type RouteHandler = (request: Request, env: Env, rawBody: string) => Promise<Response>;
+export type RouteParams = {
+	accountId?: string;
+	provider?: string;
+	providerUserId?: string;
+};
+
+export type RouteHandler = (request: Request, env: Env, rawBody: string, params: RouteParams) => Promise<Response>;
 
 export type RouteDefinition = {
 	handler: RouteHandler;
+	method: string;
+	params?: RouteParams;
 };

@@ -1,9 +1,28 @@
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { SessionRecord } from '../../src/types';
-import { createSession, debugSession, expectError, get, getSessionStub, logoutSession, post, validateSession } from './test-utils';
+import {
+	createSession,
+	debugSession,
+	deleteAccount,
+	expectAccountPayload,
+	expectError,
+	get,
+	getAccountByIdentity,
+	getSessionStub,
+	logoutSession,
+	post,
+	registerAccount,
+	resetAccountsDb,
+	updateAccount,
+	validateSession,
+} from './test-utils';
 
 describe('session-authority integration', () => {
+	beforeEach(async () => {
+		await resetAccountsDb();
+	});
+
 	describe('server-to-server authentication', () => {
 		it('returns 401 when auth headers are missing', async () => {
 			const response = await post('/session/create', { userId: 'user-1', ttlSec: 60 }, {
@@ -46,6 +65,24 @@ describe('session-authority integration', () => {
 				clientId: 'next-web',
 			});
 			await expectError(response, 403, 'auth_client_not_allowed');
+		});
+
+		it('returns 403 when ops-tool calls account routes', async () => {
+			const response = await get('/accounts/yahoo/test-sub', {
+				clientId: 'ops-tool',
+			});
+			await expectError(response, 403, 'auth_client_not_allowed');
+		});
+
+		it('returns 401 when auth headers are missing for account lookup', async () => {
+			const response = await get('/accounts/yahoo/test-sub', {
+				overrideHeaders: {
+					'x-client-id': '',
+					'x-timestamp': '',
+					'x-signature': '',
+				},
+			});
+			await expectError(response, 401, 'auth_headers_missing');
 		});
 
 		it('allows ops-tool to call /session/debug', async () => {
@@ -286,6 +323,149 @@ describe('session-authority integration', () => {
 		it('returns 404 for unknown path', async () => {
 			const response = await post('/session/unknown', {});
 			await expectError(response, 404, 'unknown_route');
+		});
+	});
+
+	describe('GET /accounts/:provider/:provider_user_id', () => {
+		it('returns 404 for an unknown identity', async () => {
+			const { response } = await getAccountByIdentity('yahoo', 'missing-sub');
+			await expectError(response, 404, 'account_not_found');
+		});
+
+		it('returns the account for an existing identity', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'existing-sub' });
+			expect(created.response.status).toBe(201);
+
+			const { response, payload } = await getAccountByIdentity('yahoo', 'existing-sub');
+			expect(response.status).toBe(200);
+			if (!('data' in payload)) {
+				throw new Error('Expected account success response');
+			}
+			expectAccountPayload(payload.data.account);
+			expect(payload.data.account.accountId).toBe(created.payload.data.account.accountId);
+			expect(payload.data.account.state).toBe('onboarding');
+			expect(payload.data.account.displayName).toBeNull();
+		});
+	});
+
+	describe('POST /accounts', () => {
+		it('creates a new onboarding account', async () => {
+			const { response, payload } = await registerAccount({ provider: 'yahoo', provider_user_id: 'new-sub' });
+			expect(response.status).toBe(201);
+			if (!('data' in payload)) {
+				throw new Error('Expected account success response');
+			}
+			expectAccountPayload(payload.data.account);
+			expect(payload.data.account.state).toBe('onboarding');
+			expect(payload.data.account.displayName).toBeNull();
+			expect(payload.data.account.activatedAt).toBeNull();
+			expect(payload.data.account.deletedAt).toBeNull();
+		});
+
+		it('returns the existing account on repeated registration', async () => {
+			const first = await registerAccount({ provider: 'yahoo', provider_user_id: 'repeat-sub' });
+			const second = await registerAccount({ provider: 'yahoo', provider_user_id: 'repeat-sub' });
+			expect(second.response.status).toBe(201);
+			if (!('data' in first.payload) || !('data' in second.payload)) {
+				throw new Error('Expected account success response');
+			}
+			expect(second.payload.data.account.accountId).toBe(first.payload.data.account.accountId);
+		});
+
+		it('returns 400 when provider is missing', async () => {
+			const response = await post('/accounts', { provider_user_id: 'missing-provider' });
+			await expectError(response, 400, 'provider_required');
+		});
+
+		it('returns 400 when provider_user_id is missing', async () => {
+			const response = await post('/accounts', { provider: 'yahoo' });
+			await expectError(response, 400, 'provider_user_id_required');
+		});
+	});
+
+	describe('PUT /accounts/:accountId', () => {
+		it('updates display_name and transitions onboarding to active', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'update-sub' });
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const { response, payload } = await updateAccount(created.payload.data.account.accountId, {
+				display_name: 'Dan',
+			});
+			expect(response.status).toBe(200);
+			if (!('data' in payload)) {
+				throw new Error('Expected account success response');
+			}
+			expect(payload.data.account.displayName).toBe('Dan');
+			expect(payload.data.account.state).toBe('active');
+			expect(payload.data.account.activatedAt).toEqual(expect.any(String));
+		});
+
+		it('returns 400 for blank display_name', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'blank-display-name' });
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const { response } = await updateAccount(created.payload.data.account.accountId, { display_name: '   ' });
+			await expectError(response, 400, 'display_name_required');
+		});
+
+		it('returns 404 for an unknown account', async () => {
+			const { response } = await updateAccount(crypto.randomUUID(), { display_name: 'Dan' });
+			await expectError(response, 404, 'account_not_found');
+		});
+
+		it('rejects updates to deleted accounts', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'deleted-sub' });
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const deletion = await deleteAccount(created.payload.data.account.accountId);
+			expect(deletion.response.status).toBe(200);
+
+			const { response } = await updateAccount(created.payload.data.account.accountId, { display_name: 'Dan' });
+			await expectError(response, 400, 'account_deleted');
+		});
+	});
+
+	describe('DELETE /accounts/:accountId', () => {
+		it('soft deletes an account', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'delete-sub' });
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const deletion = await deleteAccount(created.payload.data.account.accountId);
+			expect(deletion.response.status).toBe(200);
+			expect(deletion.payload).toEqual({ data: {} });
+
+			const lookup = await getAccountByIdentity('yahoo', 'delete-sub');
+			expect(lookup.response.status).toBe(200);
+			if (!('data' in lookup.payload)) {
+				throw new Error('Expected account success response');
+			}
+			expect(lookup.payload.data.account.state).toBe('deleted');
+			expect(lookup.payload.data.account.deletedAt).toEqual(expect.any(String));
+		});
+
+		it('is idempotent for already deleted accounts', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'idempotent-delete-sub' });
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const first = await deleteAccount(created.payload.data.account.accountId);
+			const second = await deleteAccount(created.payload.data.account.accountId);
+			expect(first.response.status).toBe(200);
+			expect(second.response.status).toBe(200);
+		});
+
+		it('returns 404 for an unknown account', async () => {
+			const { response } = await deleteAccount(crypto.randomUUID());
+			await expectError(response, 404, 'account_not_found');
 		});
 	});
 });
