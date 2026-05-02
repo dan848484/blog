@@ -1,19 +1,8 @@
-import { BadRequestError, NotFoundError } from './errors';
-import type { Env } from './types';
-
-export type AccountState = 'onboarding' | 'active' | 'suspended' | 'deleted';
-
-export type AccountRecord = {
-	accountId: string;
-	state: AccountState;
-	displayName: string | null;
-	createdAt: string;
-	updatedAt: string;
-	activatedAt: string | null;
-	deletedAt: string | null;
-};
+import { BadRequestError, NotFoundError } from '../errors';
+import type { Account, AccountState, Env } from '../types';
 
 type AccountRow = {
+	id: number;
 	public_id: string;
 	state: AccountState;
 	display_name: string | null;
@@ -23,26 +12,35 @@ type AccountRow = {
 	deleted_at: string | null;
 };
 
-const mapAccountRow = (row: AccountRow): AccountRecord => ({
-	accountId: row.public_id,
-	state: row.state,
-	displayName: row.display_name,
-	createdAt: row.created_at,
-	updatedAt: row.updated_at,
-	activatedAt: row.activated_at,
-	deletedAt: row.deleted_at,
-});
+const mapAccountRow = (row: AccountRow): Account => {
+	const publicId = row.public_id;
+
+	return {
+		accountId: publicId,
+		state: row.state,
+		displayName: row.display_name,
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		activatedAt: row.activated_at,
+		deletedAt: row.deleted_at,
+	};
+};
+
+const selectAccountColumns = `
+	users.id,
+	users.public_id,
+	users.state,
+	users.display_name,
+	users.created_at,
+	users.updated_at,
+	users.activated_at,
+	users.deleted_at
+`;
 
 const getAccountRowByIdentity = async (env: Env, provider: string, providerUserId: string) => {
 	return await env.ACCOUNTS_DB.prepare(
 		`SELECT
-			users.public_id,
-			users.state,
-			users.display_name,
-			users.created_at,
-			users.updated_at,
-			users.activated_at,
-			users.deleted_at
+			${selectAccountColumns}
 		FROM user_identities
 		INNER JOIN users ON users.id = user_identities.user_id
 		WHERE user_identities.provider = ?
@@ -53,23 +51,38 @@ const getAccountRowByIdentity = async (env: Env, provider: string, providerUserI
 		.first<AccountRow>();
 };
 
-const getAccountDbIdByPublicId = async (env: Env, accountId: string) => {
+const getAccountRowByAccountId = async (env: Env, accountId: string) => {
 	return await env.ACCOUNTS_DB.prepare(
 		`SELECT
-			id,
-			public_id,
-			state,
-			display_name,
-			created_at,
-			updated_at,
-			activated_at,
-			deleted_at
+			${selectAccountColumns}
 		FROM users
 		WHERE public_id = ?
 		LIMIT 1`
 	)
 		.bind(accountId)
-		.first<AccountRow & { id: number }>();
+		.first<AccountRow>();
+};
+
+const createAccountTransaction = async (env: Env, accountId: string, provider: string, providerUserId: string) => {
+	// Ideally this registration flow would be wrapped in a real SQL transaction so
+	// `users` and `user_identities` are committed atomically. In the current D1
+	// runtime used here, explicit BEGIN/COMMIT is not available, so we serialize
+	// the writes through one primary session and compensate manually on failure.
+	const session = env.ACCOUNTS_DB.withSession('first-primary');
+	const userInsert = await session.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'onboarding')`).bind(accountId).run();
+	const userId = userInsert.meta.last_row_id;
+
+	try {
+		await session
+			.prepare(`INSERT INTO user_identities (user_id, provider, provider_user_id) VALUES (?, ?, ?)`)
+			.bind(userId, provider, providerUserId)
+			.run();
+	} catch (error) {
+		// If identity creation fails after the user row was inserted, remove the
+		// partially-created user so we do not leave an orphaned account behind.
+		await env.ACCOUNTS_DB.prepare(`DELETE FROM users WHERE id = ?`).bind(userId).run();
+		throw error;
+	}
 };
 
 export const getAccountByIdentity = async (env: Env, provider: string, providerUserId: string) => {
@@ -89,15 +102,16 @@ export const registerAccount = async (env: Env, provider: string, providerUserId
 
 	const accountId = crypto.randomUUID();
 
-	await env.ACCOUNTS_DB.batch([
-		env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'onboarding')`).bind(accountId),
-		env.ACCOUNTS_DB.prepare(
-			`INSERT INTO user_identities (user_id, provider, provider_user_id)
-			 SELECT id, ?, ?
-			 FROM users
-			 WHERE public_id = ?`
-		).bind(provider, providerUserId, accountId),
-	]);
+	try {
+		await createAccountTransaction(env, accountId, provider, providerUserId);
+	} catch (error) {
+		const existingAfterFailure = await getAccountRowByIdentity(env, provider, providerUserId);
+		if (existingAfterFailure) {
+			return mapAccountRow(existingAfterFailure);
+		}
+
+		throw error;
+	}
 
 	const created = await getAccountRowByIdentity(env, provider, providerUserId);
 	if (!created) {
@@ -108,7 +122,7 @@ export const registerAccount = async (env: Env, provider: string, providerUserId
 };
 
 export const updateAccountDisplayName = async (env: Env, accountId: string, displayName: string) => {
-	const existing = await getAccountDbIdByPublicId(env, accountId);
+	const existing = await getAccountRowByAccountId(env, accountId);
 	if (!existing) {
 		throw new NotFoundError('Account not found', 'account_not_found');
 	}
@@ -139,7 +153,7 @@ export const updateAccountDisplayName = async (env: Env, accountId: string, disp
 			.run();
 	}
 
-	const updated = await getAccountDbIdByPublicId(env, accountId);
+	const updated = await getAccountRowByAccountId(env, accountId);
 	if (!updated) {
 		throw new NotFoundError('Account not found', 'account_not_found');
 	}
@@ -148,7 +162,7 @@ export const updateAccountDisplayName = async (env: Env, accountId: string, disp
 };
 
 export const softDeleteAccount = async (env: Env, accountId: string) => {
-	const existing = await getAccountDbIdByPublicId(env, accountId);
+	const existing = await getAccountRowByAccountId(env, accountId);
 	if (!existing) {
 		throw new NotFoundError('Account not found', 'account_not_found');
 	}

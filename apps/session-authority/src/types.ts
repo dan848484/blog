@@ -35,9 +35,11 @@ export interface UpdateAccountInput {
 	display_name: string;
 }
 
-export interface AccountPayload {
+export type AccountState = 'onboarding' | 'active' | 'suspended' | 'deleted';
+
+export interface Account {
 	accountId: string;
-	state: 'onboarding' | 'active' | 'suspended' | 'deleted';
+	state: AccountState;
 	displayName: string | null;
 	createdAt: string;
 	updatedAt: string;
@@ -90,9 +92,9 @@ export type CreateSessionResponse = ApiResponse<{ sessionId: string; exp: number
 export type ValidateSessionResponse = ApiResponse<{ userId: string; exp: number }>;
 export type LogoutSessionResponse = ApiResponse<Record<string, never>>;
 export type DebugSessionResponse = ApiResponse<{ session: SessionRecord }>;
-export type GetAccountResponse = ApiResponse<{ account: AccountPayload }>;
-export type RegisterAccountResponse = ApiResponse<{ account: AccountPayload }>;
-export type UpdateAccountResponse = ApiResponse<{ account: AccountPayload }>;
+export type GetAccountResponse = ApiResponse<{ account: Account }>;
+export type RegisterAccountResponse = ApiResponse<{ account: Account }>;
+export type UpdateAccountResponse = ApiResponse<{ account: Account }>;
 export type DeleteAccountResponse = ApiResponse<Record<string, never>>;
 
 export interface Env {

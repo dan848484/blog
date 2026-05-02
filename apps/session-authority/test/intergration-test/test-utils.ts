@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { expect } from 'vitest';
 import type {
-	AccountPayload,
+	Account,
 	ApiFailure,
 	ApiSuccess,
 	CreateSessionResponse,
@@ -321,7 +321,7 @@ export const deleteAccount = async (
 	};
 };
 
-export const expectAccountPayload = (account: AccountPayload) => {
+export const expectAccountPayload = (account: Account) => {
 	expect(account.accountId).toEqual(expect.any(String));
 	expect(account.state).toEqual(expect.any(String));
 	expect(account.createdAt).toEqual(expect.any(String));
