@@ -1,8 +1,48 @@
 import { DurableObject } from 'cloudflare:workers';
 
-import { BadRequestError, HttpError, NotFoundError, UnauthorizedError } from './errors';
+import {
+	createSession,
+	deleteSession,
+	expireSessionIfNeeded,
+	getDebugSession,
+	revokeSession,
+	type SessionStorage,
+	type SessionStorageTransaction,
+	validateSession,
+} from './domain/session.service';
+import { HttpError, NotFoundError } from './errors';
+import { jsonHeaders } from './handlers/shared';
 import type { CreateSessionInput, Env, SessionRecord } from './types';
-import { SESSION_STORAGE_KEY, nowSec, parseJson, validatePostMethod } from './utils';
+import { SESSION_STORAGE_KEY, parseJson, validatePostMethod } from './utils';
+
+const createSessionStorage = (storage: DurableObjectState['storage']): SessionStorage => ({
+	get: async () => {
+		return await storage.get<SessionRecord>(SESSION_STORAGE_KEY);
+	},
+	put: async (record: SessionRecord) => {
+		await storage.put(SESSION_STORAGE_KEY, record);
+	},
+	delete: async () => {
+		await storage.delete(SESSION_STORAGE_KEY);
+	},
+	deleteAlarm: async () => {
+		await storage.deleteAlarm();
+	},
+	transaction: async <T>(callback: (txn: SessionStorageTransaction) => Promise<T>) => {
+		return await storage.transaction(async (txn) => {
+			const transactionStorage: SessionStorageTransaction = {
+				put: async (record: SessionRecord) => {
+					await txn.put(SESSION_STORAGE_KEY, record);
+				},
+				setAlarm: async (scheduledTimeMs: number) => {
+					await txn.setAlarm(scheduledTimeMs);
+				},
+			};
+
+			return await callback(transactionStorage);
+		});
+	},
+});
 
 export class SessionsDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -10,16 +50,7 @@ export class SessionsDO extends DurableObject<Env> {
 	}
 
 	async alarm(): Promise<void> {
-		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
-		if (!record) {
-			return;
-		}
-		if (record.exp > nowSec()) {
-			return;
-		}
-
-		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
-		await this.ctx.storage.deleteAlarm();
+		await expireSessionIfNeeded(createSessionStorage(this.ctx.storage));
 	}
 
 	async fetch(request: Request): Promise<Response> {
@@ -52,79 +83,37 @@ export class SessionsDO extends DurableObject<Env> {
 
 	private async handleCreate(request: Request) {
 		const body = await parseJson<CreateSessionInput>(request);
-		if (!body?.userId || typeof body.userId !== 'string') {
-			throw new BadRequestError('userId is required', 'user_id_required');
-		}
-		if (!Number.isFinite(body.ttlSec) || body.ttlSec <= 0) {
-			throw new BadRequestError('ttlSec must be a positive number', 'ttl_sec_invalid');
-		}
+		const result = await createSession(createSessionStorage(this.ctx.storage), body?.userId, body?.ttlSec);
 
-		const createdAt = nowSec();
-		const exp = createdAt + Math.floor(body.ttlSec);
-		const record: SessionRecord = {
-			userId: body.userId,
-			exp,
-			revoked: false,
-			createdAt,
-		};
-
-		await this.ctx.storage.transaction(async (txn) => {
-			await txn.put(SESSION_STORAGE_KEY, record);
-			await txn.setAlarm(exp * 1000);
-		});
-
-		const response = new Response(JSON.stringify({ data: { userId: record.userId, exp: record.exp } }, null, 2), {
+		const response = new Response(JSON.stringify({ data: { userId: result.userId, exp: result.exp } }, null, 2), {
 			status: 201,
-			headers: { 'content-type': 'application/json; charset=utf-8' },
+			headers: jsonHeaders,
 		});
 		return response;
 	}
 
 	private async handleValidate() {
-		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
-		if (!record) {
-			throw new UnauthorizedError('Session not found', 'session_not_found');
-		}
-		if (record.revoked) {
-			throw new UnauthorizedError('Session revoked', 'session_revoked');
-		}
-		if (record.exp <= nowSec()) {
-			throw new UnauthorizedError('Session expired', 'session_expired');
-		}
+		const result = await validateSession(createSessionStorage(this.ctx.storage));
 
-		const updated: SessionRecord = { ...record, lastValidatedAt: nowSec() };
-		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
-
-		const response = new Response(JSON.stringify({ data: { userId: record.userId, exp: record.exp } }, null, 2), {
-			headers: { 'content-type': 'application/json; charset=utf-8' },
+		const response = new Response(JSON.stringify({ data: { userId: result.userId, exp: result.exp } }, null, 2), {
+			headers: jsonHeaders,
 		});
 		return response;
 	}
 
 	private async handleRevoke() {
-		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
-		if (!record) {
-			throw new NotFoundError('Session not found', 'session_not_found');
-		}
-
-		const updated: SessionRecord = {
-			...record,
-			revoked: true,
-			revokedAt: nowSec(),
-		};
-		await this.ctx.storage.put(SESSION_STORAGE_KEY, updated);
+		await revokeSession(createSessionStorage(this.ctx.storage));
 
 		const response = new Response(JSON.stringify({ data: {} }, null, 2), {
-			headers: { 'content-type': 'application/json; charset=utf-8' },
+			headers: jsonHeaders,
 		});
 		return response;
 	}
 
 	private async handleDelete() {
-		await this.ctx.storage.delete(SESSION_STORAGE_KEY);
-		await this.ctx.storage.deleteAlarm();
+		await deleteSession(createSessionStorage(this.ctx.storage));
 		const response = new Response(JSON.stringify({ data: {} }, null, 2), {
-			headers: { 'content-type': 'application/json; charset=utf-8' },
+			headers: jsonHeaders,
 		});
 		return response;
 	}
@@ -135,7 +124,7 @@ export class SessionsDO extends DurableObject<Env> {
 				JSON.stringify({ error: { errorType: error.errorType, message: error.message } }, null, 2),
 				{
 				status: error.status,
-				headers: { 'content-type': 'application/json; charset=utf-8' },
+				headers: jsonHeaders,
 				}
 			);
 			return response;
@@ -144,19 +133,16 @@ export class SessionsDO extends DurableObject<Env> {
 			JSON.stringify({ error: { errorType: 'internal_server_error', message: 'Internal server error' } }, null, 2),
 			{
 			status: 500,
-			headers: { 'content-type': 'application/json; charset=utf-8' },
+			headers: jsonHeaders,
 			}
 		);
 		return response;
 	}
 
 	private async handleDebug() {
-		const record = await this.ctx.storage.get<SessionRecord>(SESSION_STORAGE_KEY);
-		if (!record) {
-			throw new NotFoundError('Session not found', 'session_not_found');
-		}
+		const record = await getDebugSession(createSessionStorage(this.ctx.storage));
 		const response = new Response(JSON.stringify({ data: { session: record } }, null, 2), {
-			headers: { 'content-type': 'application/json; charset=utf-8' },
+			headers: jsonHeaders,
 		});
 		return response;
 	}

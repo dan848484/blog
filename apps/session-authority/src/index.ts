@@ -1,16 +1,13 @@
 import { authenticateAndAuthorize } from './auth';
 import { HttpError, NotFoundError } from './errors';
+import { createAccountHandler, deleteAccountHandler, getAccountHandler, updateAccountHandler } from './handlers/account.handler';
+import { jsonHeaders } from './handlers/shared';
 import {
-	createAccountHandler,
 	createSessionHandler,
 	debugSessionHandler,
-	deleteAccountHandler,
-	getAccountHandler,
-	jsonHeaders,
 	logoutSessionHandler,
-	updateAccountHandler,
 	validateSessionHandler,
-} from './handlers';
+} from './handlers/session.handler';
 import type { Env, RouteDefinition } from './types';
 import { validateMethod } from './utils';
 
