@@ -1,4 +1,6 @@
 import { decodeBase64Url } from "app/api/utils";
+import { sessionCookieName } from "app/lib/auth-session";
+import { createAccount, createSession, getAccountByIdentity, getSessionTtlSec } from "app/lib/session-authority";
 import { createPublicKey, createVerify } from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -153,19 +155,6 @@ function validateClaims(payload: Record<string, unknown>, issuer?: string, nonce
   }
 }
 
-const issueSessionCookie = async () => {
-  const sessionId = crypto.randomUUID();
-  const cookieOptions = {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax" as const,
-    maxAge: 60 * 60 * 24 * 7,
-  };
-  // Register the sessionID in Durable Object store here...
-
-  return { sessionId, cookieOptions };
-};
-
 export async function GET(request: Request) {
   if (!yahooClientId || !yahooRedirectUri) {
     return NextResponse.json({ error: "Missing Yahoo OAuth configuration" }, { status: 500 });
@@ -179,7 +168,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Missing code or state" }, { status: 400 });
   }
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const storedState = cookieStore.get("yahoo_oauth_state")?.value;
   const storedNonce = cookieStore.get("yahoo_oauth_nonce")?.value;
   const codeVerifier = cookieStore.get("yahoo_oauth_code_verifier")?.value;
@@ -225,16 +214,25 @@ export async function GET(request: Request) {
     const { payload } = verifyJwtSignature(tokenResponse.id_token, matchingJwk);
     validateClaims(payload, discovery.issuer, storedNonce);
 
-    const response = NextResponse.json({
-      idTokenClaims: payload,
-      accessToken: tokenResponse.access_token ?? null,
-      refreshToken: tokenResponse.refresh_token ?? null,
-      tokenType: tokenResponse.token_type ?? null,
-      expiresIn: tokenResponse.expires_in ?? null,
-    });
+    if (typeof payload.sub !== "string" || payload.sub.trim().length === 0) {
+      throw new Error("ID token subject is missing");
+    }
 
-    const { sessionId, cookieOptions } = await issueSessionCookie();
-    response.cookies.set("session_id", sessionId, cookieOptions);
+    const provider = "yahoo";
+    const providerUserId = payload.sub.trim();
+    const existingAccountResult = await getAccountByIdentity(provider, providerUserId);
+    const account = existingAccountResult?.account ?? (await createAccount(provider, providerUserId)).account;
+    const session = await createSession(account.accountId);
+    const redirectPath = account.state === "active" ? "/membership" : "/membership/settings";
+    const response = NextResponse.redirect(new URL(redirectPath, request.url), 302);
+
+    response.cookies.set(sessionCookieName, session.sessionId, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      maxAge: getSessionTtlSec(),
+      path: "/",
+    });
 
     const deleteCookieOptions = {
       httpOnly: true,
