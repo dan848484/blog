@@ -122,26 +122,22 @@ const constantTimeEqual = (left: string, right: string) => {
 	return mismatch === 0;
 };
 
+const escapeRegex = (s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+
+const routeToRegex = (route: string): RegExp => {
+	if (route.endsWith('*')) {
+		const prefix = escapeRegex(route.slice(0, -1));
+		return new RegExp(`^${prefix}.+$`);
+	}
+	const parts = route
+		.split('/')
+		.filter((s) => s.length > 0)
+		.map((s) => (s.startsWith(':') ? '[^/]+' : escapeRegex(s)));
+	return new RegExp(`^\\/${parts.join('\\/')}$`);
+};
+
 export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
-	const isAllowed = clientConfig.allowedRoutes.some((route) => {
-		if (route.endsWith('*')) {
-			return pathname.startsWith(route.slice(0, -1));
-		}
-		const allowedSegments = route.split('/').filter((segment) => segment.length > 0);
-		const pathnameSegments = pathname.split('/').filter((segment) => segment.length > 0);
-		if (allowedSegments.length !== pathnameSegments.length) {
-			return false;
-		}
-		return allowedSegments.every((allowedSegment, i) => {
-			if (allowedSegment.startsWith(':')) {
-				return pathnameSegments[i] && pathnameSegments[i].length > 0;
-			}
-			if (allowedSegment === '*' && i === allowedSegments.length - 1) {
-				return true;
-			}
-			return allowedSegment === pathnameSegments[i];
-		});
-	});
+	const isAllowed = clientConfig.allowedRoutes.some((route) => routeToRegex(route).test(pathname));
 
 	if (!isAllowed) {
 		return new ForbiddenError('Client is not allowed to access this route', 'auth_client_not_allowed');
