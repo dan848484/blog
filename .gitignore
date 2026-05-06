@@ -14,7 +14,7 @@
 /yarn-error.log*
 
 # Local ENV files
-/.env*.local
+**/.env*.local
 
 .vercel
 
