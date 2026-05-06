@@ -3,7 +3,7 @@ import { TEST_AUTH_BINDINGS } from './test/intergration-test/test-auth-config';
 
 export default defineWorkersConfig({
 	test: {
-		include: ['test/intergration-test/**/*.test.ts'],
+		include: ['test/intergration-test/**/*.test.ts', 'test/unit-test/**/*.test.ts'],
 		poolOptions: {
 			workers: {
 				isolatedStorage: false,

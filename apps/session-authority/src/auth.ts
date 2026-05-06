@@ -7,7 +7,7 @@ const TIMESTAMP_HEADER = 'x-timestamp';
 const SIGNATURE_HEADER = 'x-signature';
 const TIMESTAMP_TOLERANCE_SEC = 60 * 5;
 
-type AuthClientConfig = {
+export type AuthClientConfig = {
 	clientId: string;
 	secret: string;
 	allowedRoutes: string[];
@@ -122,12 +122,25 @@ const constantTimeEqual = (left: string, right: string) => {
 	return mismatch === 0;
 };
 
-const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
+export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
 	const isAllowed = clientConfig.allowedRoutes.some((route) => {
 		if (route.endsWith('*')) {
 			return pathname.startsWith(route.slice(0, -1));
 		}
-		return route === pathname;
+		const allowedSegments = route.split('/').filter((segment) => segment.length > 0);
+		const pathnameSegments = pathname.split('/').filter((segment) => segment.length > 0);
+		if (allowedSegments.length !== pathnameSegments.length) {
+			return false;
+		}
+		return allowedSegments.every((allowedSegment, i) => {
+			if (allowedSegment.startsWith(':')) {
+				return pathnameSegments[i] && pathnameSegments[i].length > 0;
+			}
+			if (allowedSegment === '*' && i === allowedSegments.length - 1) {
+				return true;
+			}
+			return allowedSegment === pathnameSegments[i];
+		});
 	});
 
 	if (!isAllowed) {
