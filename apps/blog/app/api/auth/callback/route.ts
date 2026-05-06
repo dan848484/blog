@@ -1,4 +1,5 @@
 import { decodeBase64Url } from "app/api/utils";
+import { providerIdYahoo } from "app/constant";
 import { sessionCookieName } from "app/lib/auth-session";
 import { createAccount, createSession, getAccountByIdentity, getSessionTtlSec } from "app/lib/session-authority";
 import { createPublicKey, createVerify } from "crypto";
@@ -218,10 +219,9 @@ export async function GET(request: Request) {
       throw new Error("ID token subject is missing");
     }
 
-    const provider = "yahoo";
     const providerUserId = payload.sub.trim();
-    const existingAccountResult = await getAccountByIdentity(provider, providerUserId);
-    const account = existingAccountResult?.account ?? (await createAccount(provider, providerUserId)).account;
+    const existingAccountResult = await getAccountByIdentity(providerIdYahoo, providerUserId);
+    const account = existingAccountResult?.account ?? (await createAccount(providerIdYahoo, providerUserId)).account;
     const session = await createSession(account.accountId);
     const redirectPath = account.state === "active" ? "/membership" : "/membership/settings";
     const response = NextResponse.redirect(new URL(redirectPath, request.url), 302);
