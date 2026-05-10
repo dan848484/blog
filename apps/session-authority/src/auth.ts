@@ -140,7 +140,7 @@ export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientC
 	const isAllowed = clientConfig.allowedRoutes.some((route) => routeToRegex(route).test(pathname));
 
 	if (!isAllowed) {
-		return new ForbiddenError('Client is not allowed to access this route', 'auth_client_not_allowed');
+		return new ForbiddenError(`Client is not allowed to access this route. ${pathname}`, 'auth_client_not_allowed');
 	}
 
 	return null;
