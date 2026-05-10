@@ -71,7 +71,14 @@ function burstPath(petals = 12, outerRadius = 78, innerRadius = 63) {
 
 function PencilMark({ transform }: { transform?: string }) {
   return (
-    <g fill="none" stroke={PALETTE.black} strokeLinecap="round" strokeLinejoin="round" strokeWidth={5} transform={transform}>
+    <g
+      fill="none"
+      stroke={PALETTE.black}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={5}
+      transform={transform}
+    >
       <path d="M-24 18L16 -22" />
       <path d="M16 -22L28 -10" />
       <path d="M-24 18L-30 30L-18 24" />
@@ -83,7 +90,16 @@ function PencilMark({ transform }: { transform?: string }) {
 function NoteMark({ transform }: { transform?: string }) {
   return (
     <g transform={transform}>
-      <rect fill={PALETTE.white} height={64} rx={12} stroke={PALETTE.black} strokeWidth={4} width={52} x={-26} y={-32} />
+      <rect
+        fill={PALETTE.white}
+        height={64}
+        rx={12}
+        stroke={PALETTE.black}
+        strokeWidth={4}
+        width={52}
+        x={-26}
+        y={-32}
+      />
       <path d="M-12 -14H12M-12 0H14M-12 14H4" stroke={PALETTE.blue} strokeLinecap="round" strokeWidth={5} />
       <path d="M14 -32V-14H26" fill="none" stroke={PALETTE.black} strokeLinejoin="round" strokeWidth={4} />
     </g>
@@ -204,9 +220,36 @@ function RoundBody({ filterUrl }: { filterUrl: string }) {
 function SquircleBody({ filterUrl }: { filterUrl: string }) {
   return (
     <g filter={filterUrl}>
-      <rect fill={PALETTE.white} height={156} rx={42} stroke={PALETTE.white} strokeWidth={OUTLINE * 2} width={156} x={-78} y={-78} />
-      <rect fill={PALETTE.mint} height={156} rx={42} stroke={PALETTE.black} strokeWidth={4} width={156} x={-78} y={-78} />
-      <rect fill={PALETTE.white} height={76} rx={20} stroke={PALETTE.black} strokeWidth={4} width={116} x={-58} y={-38} />
+      <rect
+        fill={PALETTE.white}
+        height={156}
+        rx={42}
+        stroke={PALETTE.white}
+        strokeWidth={OUTLINE * 2}
+        width={156}
+        x={-78}
+        y={-78}
+      />
+      <rect
+        fill={PALETTE.mint}
+        height={156}
+        rx={42}
+        stroke={PALETTE.black}
+        strokeWidth={4}
+        width={156}
+        x={-78}
+        y={-78}
+      />
+      <rect
+        fill={PALETTE.white}
+        height={76}
+        rx={20}
+        stroke={PALETTE.black}
+        strokeWidth={4}
+        width={116}
+        x={-58}
+        y={-38}
+      />
       <text
         fill={PALETTE.black}
         fontFamily="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif"
@@ -238,8 +281,26 @@ function BurstBody({ filterUrl }: { filterUrl: string }) {
 function WordBody({ filterUrl }: { filterUrl: string }) {
   return (
     <g filter={filterUrl}>
-      <rect fill={PALETTE.white} height={100} rx={50} stroke={PALETTE.white} strokeWidth={OUTLINE * 2} width={260} x={-130} y={-50} />
-      <rect fill={PALETTE.black} height={100} rx={50} stroke={PALETTE.black} strokeWidth={4} width={260} x={-130} y={-50} />
+      <rect
+        fill={PALETTE.white}
+        height={100}
+        rx={50}
+        stroke={PALETTE.white}
+        strokeWidth={OUTLINE * 2}
+        width={260}
+        x={-130}
+        y={-50}
+      />
+      <rect
+        fill={PALETTE.black}
+        height={100}
+        rx={50}
+        stroke={PALETTE.black}
+        strokeWidth={4}
+        width={260}
+        x={-130}
+        y={-50}
+      />
       <circle cx={-88} cy={0} fill={PALETTE.blue} r={32} stroke={PALETTE.white} strokeWidth={5} />
       <path d={starPath(24, 11)} fill={PALETTE.white} transform="translate(-88 0)" />
       <text
@@ -263,8 +324,26 @@ function StackedBody({ filterId }: { filterId: string }) {
   return (
     <>
       <g filter={filterUrl} transform="translate(4 48) rotate(8)">
-        <rect fill={PALETTE.white} height={50} rx={25} stroke={PALETTE.white} strokeWidth={OUTLINE * 2} width={136} x={-68} y={-25} />
-        <rect fill={PALETTE.black} height={50} rx={25} stroke={PALETTE.black} strokeWidth={4} width={136} x={-68} y={-25} />
+        <rect
+          fill={PALETTE.white}
+          height={50}
+          rx={25}
+          stroke={PALETTE.white}
+          strokeWidth={OUTLINE * 2}
+          width={136}
+          x={-68}
+          y={-25}
+        />
+        <rect
+          fill={PALETTE.black}
+          height={50}
+          rx={25}
+          stroke={PALETTE.black}
+          strokeWidth={4}
+          width={136}
+          x={-68}
+          y={-25}
+        />
         <text
           fill={PALETTE.white}
           fontFamily="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif"
@@ -279,12 +358,36 @@ function StackedBody({ filterId }: { filterId: string }) {
         </text>
       </g>
       <g filter={filterUrl} transform="translate(34 -26) rotate(9)">
-        <rect fill={PALETTE.white} height={98} rx={24} stroke={PALETTE.white} strokeWidth={OUTLINE * 2} width={82} x={-41} y={-49} />
-        <rect fill={PALETTE.cream} height={98} rx={24} stroke={PALETTE.black} strokeWidth={4} width={82} x={-41} y={-49} />
+        <rect
+          fill={PALETTE.white}
+          height={98}
+          rx={24}
+          stroke={PALETTE.white}
+          strokeWidth={OUTLINE * 2}
+          width={82}
+          x={-41}
+          y={-49}
+        />
+        <rect
+          fill={PALETTE.cream}
+          height={98}
+          rx={24}
+          stroke={PALETTE.black}
+          strokeWidth={4}
+          width={82}
+          x={-41}
+          y={-49}
+        />
         <NoteMark transform="scale(0.82)" />
       </g>
       <g filter={filterUrl} transform="translate(-40 -24) rotate(-14)">
-        <path d={starPath(58, 26)} fill={PALETTE.white} stroke={PALETTE.white} strokeLinejoin="round" strokeWidth={OUTLINE * 2} />
+        <path
+          d={starPath(58, 26)}
+          fill={PALETTE.white}
+          stroke={PALETTE.white}
+          strokeLinejoin="round"
+          strokeWidth={OUTLINE * 2}
+        />
         <path d={starPath(58, 26)} fill={PALETTE.blue} stroke={PALETTE.black} strokeLinejoin="round" strokeWidth={4} />
         <text
           fill={PALETTE.white}
@@ -294,13 +397,29 @@ function StackedBody({ filterId }: { filterId: string }) {
           textAnchor="middle"
           x={0}
           y={15}
-        >
-          M
-        </text>
+        ></text>
       </g>
       <g filter={filterUrl} transform="translate(-42 54) rotate(-10)">
-        <rect fill={PALETTE.white} height={30} rx={15} stroke={PALETTE.white} strokeWidth={10} width={86} x={-43} y={-15} />
-        <rect fill={PALETTE.yellow} height={30} rx={15} stroke={PALETTE.black} strokeWidth={4} width={86} x={-43} y={-15} />
+        <rect
+          fill={PALETTE.white}
+          height={30}
+          rx={15}
+          stroke={PALETTE.white}
+          strokeWidth={10}
+          width={86}
+          x={-43}
+          y={-15}
+        />
+        <rect
+          fill={PALETTE.yellow}
+          height={30}
+          rx={15}
+          stroke={PALETTE.black}
+          strokeWidth={4}
+          width={86}
+          x={-43}
+          y={-15}
+        />
         <text
           fill={PALETTE.black}
           fontFamily="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif"

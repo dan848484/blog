@@ -43,15 +43,20 @@ export function MembershipLanding() {
             <MembershipBadge decorative size={58} variant="burst" />
           </span>
           <div className="membership-sticker-main">
-            <MembershipBadge className="membership-icon-illustration" decorative size={150} tilt={0} variant="stacked" />
+            <MembershipBadge
+              className="membership-icon-illustration"
+              decorative
+              size={150}
+              tilt={0}
+              variant="stacked"
+            />
           </div>
         </div>
 
         <div className="membership-copy">
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.28em] text-[#638DFF]">Membership</p>
           <h1 className="membership-headline">
-            Enjoy dan-dev.me
-            <span>even more with membership.</span>
+            <span>Enjoy even more with membership.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-neutral-600 dark:text-neutral-300">
             Sign in to get ready for upcoming member features designed for readers who want a little more from the blog.
