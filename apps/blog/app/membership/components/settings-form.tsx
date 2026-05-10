@@ -59,29 +59,39 @@ export function SettingsForm() {
 
   return (
     <div className="space-y-8">
-      <form onSubmit={updateDisplayName} className="rounded-2xl border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="mb-4">
-          <h3 className="font-medium">Profile</h3>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            Set the display name shown in your member profile.
-          </p>
+      <form
+        onSubmit={updateDisplayName}
+        className="membership-settings-card rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-950"
+      >
+        <div className="mb-5 flex items-start gap-3">
+          <div className="membership-settings-card-icon" aria-hidden="true">
+            ✎
+          </div>
+          <div>
+            <h3 className="font-semibold tracking-tight">Profile</h3>
+            <p className="mt-1 text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+              Set the display name shown in your member profile.
+            </p>
+          </div>
         </div>
         <label className="block text-sm font-medium" htmlFor="display-name">
           Display name
         </label>
         <input
           id="display-name"
-          className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-blue-500 dark:focus:ring-blue-950"
+          className="membership-settings-input mt-2 w-full rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none transition dark:border-neutral-700 dark:bg-black"
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
           placeholder="Dan"
           type="text"
         />
         {savedDisplayName ? (
-          <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Current saved name: {savedDisplayName}</p>
+          <p className="membership-settings-saved mt-3 text-sm text-neutral-500 dark:text-neutral-400">
+            Current saved name: <span className="font-medium text-neutral-900 dark:text-neutral-100">{savedDisplayName}</span>
+          </p>
         ) : null}
         <button
-          className="mt-4 rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+          className="membership-settings-primary-button mt-5 rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black"
           disabled={isSaving}
           type="submit"
         >
@@ -89,13 +99,20 @@ export function SettingsForm() {
         </button>
       </form>
 
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-950 dark:bg-red-950/30">
-        <h3 className="font-medium text-red-700 dark:text-red-300">Danger zone</h3>
-        <p className="mt-1 text-sm text-red-700/80 dark:text-red-300/80">
-          Delete this account and sign out of the current browser session.
-        </p>
+      <div className="membership-settings-card membership-settings-danger rounded-3xl border border-red-200 bg-red-50 p-5 dark:border-red-950 dark:bg-red-950/30">
+        <div className="flex items-start gap-3">
+          <div className="membership-settings-danger-icon" aria-hidden="true">
+            !
+          </div>
+          <div>
+            <h3 className="font-semibold tracking-tight text-red-700 dark:text-red-300">Danger zone</h3>
+            <p className="mt-1 text-sm leading-6 text-red-700/80 dark:text-red-300/80">
+              Delete this account and sign out of the current browser session.
+            </p>
+          </div>
+        </div>
         <button
-          className="mt-4 rounded-full bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="membership-settings-danger-button mt-5 rounded-full bg-red-600 px-5 py-2.5 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isDeleting}
           onClick={deleteAccount}
           type="button"
@@ -104,7 +121,11 @@ export function SettingsForm() {
         </button>
       </div>
 
-      {status ? <p className="text-sm text-neutral-600 dark:text-neutral-300">{status}</p> : null}
+      {status ? (
+        <p className="membership-settings-status rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300" role="status">
+          {status}
+        </p>
+      ) : null}
     </div>
   );
 }

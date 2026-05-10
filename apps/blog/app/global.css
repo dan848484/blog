@@ -418,6 +418,187 @@ table {
   animation-delay: 90ms;
 }
 
+.membership-settings-shell {
+  animation: membership-settings-enter 420ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  will-change: transform, opacity;
+}
+
+.membership-settings-heading {
+  animation: membership-settings-enter 520ms cubic-bezier(0.19, 1, 0.22, 1) 60ms both;
+  will-change: transform, opacity;
+}
+
+.membership-settings-window {
+  position: relative;
+  box-shadow:
+    0 24px 70px rgb(15 23 42 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.72);
+  animation: membership-settings-window-enter 640ms cubic-bezier(0.19, 1, 0.22, 1) 80ms both;
+  will-change: transform, opacity;
+}
+
+.dark .membership-settings-window {
+  box-shadow:
+    0 24px 70px rgb(0 0 0 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+.membership-settings-sidebar {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(245 245 245 / 0.72)),
+    rgb(245 245 245 / 0.88);
+}
+
+.dark .membership-settings-sidebar {
+  background:
+    linear-gradient(180deg, rgb(38 38 38 / 0.72), rgb(23 23 23 / 0.72)),
+    rgb(23 23 23 / 0.88);
+}
+
+.membership-settings-nav-item {
+  transform: translateZ(0);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.membership-settings-content {
+  background:
+    radial-gradient(circle at 22% 0%, rgb(99 141 255 / 0.08), transparent 30%),
+    #ffffff;
+}
+
+.dark .membership-settings-content {
+  background:
+    radial-gradient(circle at 22% 0%, rgb(99 141 255 / 0.12), transparent 32%),
+    #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+  .membership-settings-window {
+    border-color: rgb(38 38 38);
+    background: rgb(10 10 10);
+    box-shadow:
+      0 24px 70px rgb(0 0 0 / 0.32),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+
+  .membership-settings-sidebar {
+    background:
+      linear-gradient(180deg, rgb(38 38 38 / 0.72), rgb(23 23 23 / 0.72)),
+      rgb(23 23 23 / 0.88);
+  }
+
+  .membership-settings-content {
+    background:
+      radial-gradient(circle at 22% 0%, rgb(99 141 255 / 0.12), transparent 32%),
+      #000000;
+  }
+}
+
+.membership-settings-section {
+  animation: membership-settings-panel-enter 520ms cubic-bezier(0.19, 1, 0.22, 1) 130ms both;
+  will-change: transform, opacity;
+}
+
+.membership-settings-card {
+  animation: membership-settings-card-enter 560ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  transform: translateZ(0);
+  will-change: transform, opacity;
+}
+
+.membership-settings-card:nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.membership-settings-card-icon,
+.membership-settings-danger-icon {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.membership-settings-card-icon {
+  background: rgb(99 141 255 / 0.14);
+  color: #638dff;
+}
+
+.membership-settings-danger-icon {
+  background: rgb(220 38 38 / 0.12);
+  color: #dc2626;
+}
+
+.membership-settings-input {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.membership-settings-input:focus {
+  border-color: #638dff;
+  box-shadow: 0 0 0 4px rgb(99 141 255 / 0.16);
+  transform: translateY(-1px);
+}
+
+.membership-settings-primary-button,
+.membership-settings-danger-button {
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.membership-settings-status,
+.membership-settings-saved {
+  animation: membership-settings-status-enter 220ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  will-change: transform, opacity;
+}
+
+.membership-overview-hero {
+  overflow: hidden;
+  position: relative;
+}
+
+.membership-overview-hero::before {
+  position: absolute;
+  inset: auto -12% -42% auto;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgb(99 141 255 / 0.2), transparent 66%);
+  content: "";
+  pointer-events: none;
+}
+
+.membership-overview-orb {
+  position: relative;
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(99 141 255 / 0.24);
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.95), transparent 28%),
+    linear-gradient(135deg, rgb(99 141 255 / 0.95), rgb(73 222 128 / 0.88));
+  box-shadow: 0 18px 36px rgb(99 141 255 / 0.24);
+}
+
+.membership-overview-orb span {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0.35rem solid #ffffff;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 0.2rem rgb(17 17 17 / 0.12);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .membership-login-button:hover {
     transform: translateY(-2px) scale(1.015);
@@ -435,6 +616,46 @@ table {
   .membership-benefit-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 18px 38px rgb(15 23 42 / 0.1);
+  }
+
+  .membership-settings-nav-item:hover {
+    transform: translateX(2px);
+  }
+
+  .membership-settings-card {
+    transition:
+      box-shadow 180ms ease,
+      transform 180ms ease;
+  }
+
+  .membership-settings-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 38px rgb(15 23 42 / 0.08);
+  }
+
+  .membership-settings-danger:hover {
+    box-shadow: 0 18px 38px rgb(220 38 38 / 0.12);
+  }
+
+  .membership-settings-primary-button:hover {
+    background-color: rgb(64 64 64);
+    box-shadow: 0 14px 30px rgb(15 23 42 / 0.18);
+    transform: translateY(-1px);
+  }
+
+  .dark .membership-settings-primary-button:hover {
+    background-color: rgb(229 229 229);
+  }
+
+  .membership-settings-danger-button:hover {
+    background-color: #b91c1c;
+    box-shadow: 0 14px 30px rgb(220 38 38 / 0.2);
+    transform: translateY(-1px);
+  }
+
+  .membership-settings-primary-button:active,
+  .membership-settings-danger-button:active {
+    transform: translateY(0) scale(0.98);
   }
 }
 
@@ -494,6 +715,61 @@ table {
   }
 }
 
+@keyframes membership-settings-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes membership-settings-window-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes membership-settings-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes membership-settings-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes membership-settings-status-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .membership-hero-card,
   .membership-copy,
@@ -501,7 +777,18 @@ table {
   .membership-sticker-main,
   .membership-sticker > svg,
   .membership-sticker-main > svg,
-  .membership-benefit-card {
+  .membership-benefit-card,
+  .membership-settings-shell,
+  .membership-settings-heading,
+  .membership-settings-window,
+  .membership-settings-section,
+  .membership-settings-card,
+  .membership-settings-status,
+  .membership-settings-saved,
+  .membership-settings-nav-item,
+  .membership-settings-input,
+  .membership-settings-primary-button,
+  .membership-settings-danger-button {
     animation: none;
     transition: none;
     will-change: auto;
