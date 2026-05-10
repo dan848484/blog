@@ -90,10 +90,14 @@ describe('validateAllowedRoute', () => {
 			expect(result).toBeInstanceOf(ForbiddenError);
 		});
 
-		it('denies a path that matches the prefix root without a trailing slash', () => {
-			// "/session" does not startsWith "/session/" so it is denied
+		it('allows the prefix root without a trailing slash', () => {
 			const result = validateAllowedRoute('/session', makeConfig(['/session/*']));
-			expect(result).toBeInstanceOf(ForbiddenError);
+			expect(result).toBeNull();
+		});
+
+		it('allows the exact collection route', () => {
+			const result = validateAllowedRoute('/accounts', makeConfig(['/accounts/*']));
+			expect(result).toBeNull();
 		});
 	});
 

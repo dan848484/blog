@@ -125,10 +125,12 @@ const constantTimeEqual = (left: string, right: string) => {
 const escapeRegex = (s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
 
 const routeToRegex = (route: string): RegExp => {
-	if (route.endsWith('*')) {
-		const prefix = escapeRegex(route.slice(0, -1));
-		return new RegExp(`^${prefix}.+$`);
+	//TODO: 以下の二つの似たifだけど、まとめれないか考えてみる。
+	if (route.endsWith('/*')) {
+		const baseRoute = escapeRegex(route.slice(0, -2));
+		return new RegExp(`^${baseRoute}(?:\\/.*)?$`);
 	}
+
 	const parts = route
 		.split('/')
 		.filter((s) => s.length > 0)
@@ -140,7 +142,10 @@ export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientC
 	const isAllowed = clientConfig.allowedRoutes.some((route) => routeToRegex(route).test(pathname));
 
 	if (!isAllowed) {
-		return new ForbiddenError(`Client is not allowed to access this route. ${pathname}`, 'auth_client_not_allowed');
+		return new ForbiddenError(
+			`Client is not allowed to access this route. ${pathname}(${clientConfig.clientId})`,
+			'auth_client_not_allowed',
+		);
 	}
 
 	return null;

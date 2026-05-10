@@ -63,9 +63,13 @@ const bufferToHex = (buffer: ArrayBuffer) => {
 };
 
 const signCanonicalRequest = async (secret: string, canonicalRequest: string) => {
-  const key = await crypto.subtle.importKey("raw", textEncoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-    "sign",
-  ]);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    textEncoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
   const signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(canonicalRequest));
   return bufferToHex(signature);
 };
