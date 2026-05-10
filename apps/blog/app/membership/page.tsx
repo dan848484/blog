@@ -1,3 +1,5 @@
+import { MembershipBadge } from "./components/membership-badge";
+
 export const metadata = {
   title: "Membership",
   description: "Member-only area.",
@@ -26,8 +28,8 @@ export default function MembershipPage() {
                 Your session is active and validated through session-authority.
               </p>
             </div>
-            <div className="membership-overview-orb" aria-hidden="true">
-              <span />
+            <div className="membership-overview-badge" aria-hidden="true">
+              <MembershipBadge variant="stacked" size={112} decorative />
             </div>
           </div>
         </div>
