@@ -1,6 +1,6 @@
 import { getCurrentSession } from "app/lib/auth-session";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { MembershipLanding } from "./components/membership-landing";
 
 const membershipNavItems = [
   { href: "/membership", label: "Overview", description: "Member home" },
@@ -10,7 +10,7 @@ const membershipNavItems = [
 export default async function MembershipLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession();
   if (!session) {
-    redirect("/api/auth/login");
+    return <MembershipLanding />;
   }
 
   return (

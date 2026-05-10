@@ -157,3 +157,353 @@ table {
   -moz-user-drag: none;
   -o-user-drag: none;
 }
+
+.membership-landing-shell {
+  position: relative;
+  left: 50%;
+  width: min(520px, calc(100vw - 2rem));
+  transform: translateX(-50%);
+}
+
+.membership-hero-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(17 17 17 / 0.08);
+  border-radius: 2rem;
+  background:
+    radial-gradient(circle at 50% 18%, rgb(99 141 255 / 0.16), transparent 34%),
+    linear-gradient(180deg, #fffdf5 0%, #ffffff 58%, #f7f9ff 100%);
+  padding: 1.25rem 1.25rem 2.25rem;
+  text-align: center;
+  box-shadow: 0 24px 70px rgb(15 23 42 / 0.12);
+  animation: membership-rise 700ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  will-change: transform, opacity;
+}
+
+.dark .membership-hero-card {
+  border-color: rgb(255 255 255 / 0.12);
+  background:
+    radial-gradient(circle at 50% 18%, rgb(99 141 255 / 0.18), transparent 34%),
+    linear-gradient(180deg, #171717 0%, #0f172a 70%, #111111 100%);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.36);
+}
+
+.membership-sticker-stage {
+  position: relative;
+  height: 284px;
+  margin: 0.15rem auto 0.65rem;
+}
+
+.membership-sticker,
+.membership-sticker-main {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  animation: membership-sticker-rise 680ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  will-change: transform, opacity;
+}
+
+.membership-sticker-main {
+  transform: translate(-50%, -38%);
+  animation-delay: 80ms;
+}
+
+.membership-sticker-word {
+  transform: translate(-50%, -142%) rotate(-5deg);
+}
+
+.membership-sticker-star {
+  transform: translate(-244%, -36%) rotate(-13deg);
+  animation-delay: 110ms;
+}
+
+.membership-sticker-round {
+  transform: translate(150%, -58%) rotate(8deg);
+  animation-delay: 150ms;
+}
+
+.membership-sticker-squircle {
+  transform: translate(-214%, 88%) rotate(8deg);
+  animation-delay: 190ms;
+}
+
+.membership-sticker-burst {
+  transform: translate(150%, 96%) rotate(-8deg);
+  animation-delay: 230ms;
+}
+
+.membership-sticker > svg,
+.membership-sticker-main > svg {
+  animation: membership-sticker-float 6.5s cubic-bezier(0.645, 0.045, 0.355, 1) infinite;
+}
+
+.membership-sticker-round > svg,
+.membership-sticker-burst > svg {
+  animation-delay: 900ms;
+}
+
+.membership-sticker-squircle > svg,
+.membership-sticker-word > svg {
+  animation-delay: 1400ms;
+}
+
+.membership-copy {
+  animation: membership-copy-rise 820ms cubic-bezier(0.19, 1, 0.22, 1) 90ms both;
+  will-change: transform, opacity;
+}
+
+.membership-headline {
+  margin: 0 auto;
+  max-width: 25rem;
+  color: #111111;
+  font-size: clamp(2.35rem, 9.8vw, 3.8rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+}
+
+.membership-headline span {
+  display: block;
+  margin-top: 0.1em;
+}
+
+.dark .membership-headline {
+  color: #fafafa;
+}
+
+.membership-icon-illustration {
+  display: block;
+  height: auto;
+  width: min(220px, 64vw);
+}
+
+@media (max-width: 430px) {
+  .membership-sticker-stage {
+    height: 252px;
+  }
+
+  .membership-sticker-main {
+    transform: translate(-50%, -36%);
+  }
+
+  .membership-sticker-word {
+    transform: translate(-50%, -138%) rotate(-5deg);
+  }
+
+  .membership-sticker-star {
+    transform: translate(-214%, -34%) rotate(-13deg);
+  }
+
+  .membership-sticker-round {
+    transform: translate(124%, -58%) rotate(8deg);
+  }
+
+  .membership-sticker-squircle {
+    transform: translate(-184%, 82%) rotate(8deg);
+  }
+
+  .membership-sticker-burst {
+    transform: translate(126%, 88%) rotate(-8deg);
+  }
+
+  .membership-headline {
+    font-size: clamp(2.15rem, 10.6vw, 3rem);
+    max-width: 20rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .membership-landing-shell {
+    width: min(760px, calc(100vw - 3rem));
+  }
+
+  .membership-hero-card {
+    min-height: auto;
+    padding: 1.5rem 3.5rem 3.25rem;
+    text-align: center;
+  }
+
+  .membership-sticker-stage {
+    width: 100%;
+    height: 360px;
+    margin: 0.1rem auto 1.25rem;
+  }
+
+  .membership-copy {
+    padding-right: 0;
+  }
+
+  .membership-headline {
+    margin: 0 auto;
+    max-width: 36rem;
+    font-size: clamp(3.2rem, 5vw, 4.7rem);
+    line-height: 1;
+  }
+
+  .membership-copy p:not(:first-child) {
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 31rem;
+  }
+
+  .membership-copy > div {
+    align-items: center;
+  }
+
+  .membership-sticker-main {
+    transform: translate(-50%, -34%);
+  }
+
+  .membership-sticker-main > svg {
+    height: 220px;
+    width: 220px;
+  }
+
+  .membership-sticker-word {
+    transform: translate(-50%, -158%) rotate(-5deg);
+  }
+
+  .membership-sticker-word > svg {
+    height: 134px;
+    width: 134px;
+  }
+
+  .membership-sticker-star {
+    transform: translate(-312%, -22%) rotate(-13deg);
+  }
+
+  .membership-sticker-star > svg {
+    height: 80px;
+    width: 80px;
+  }
+
+  .membership-sticker-round {
+    transform: translate(236%, -58%) rotate(8deg);
+  }
+
+  .membership-sticker-round > svg {
+    height: 84px;
+    width: 84px;
+  }
+
+  .membership-sticker-squircle {
+    transform: translate(-286%, 110%) rotate(8deg);
+  }
+
+  .membership-sticker-squircle > svg {
+    height: 78px;
+    width: 78px;
+  }
+
+  .membership-sticker-burst {
+    transform: translate(242%, 122%) rotate(-8deg);
+  }
+
+  .membership-sticker-burst > svg {
+    height: 76px;
+    width: 76px;
+  }
+}
+
+.membership-login-button {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.membership-benefit-card {
+  animation: membership-card-rise 720ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  will-change: transform, opacity;
+}
+
+.membership-benefit-card:nth-child(2) {
+  animation-delay: 90ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .membership-login-button:hover {
+    transform: translateY(-2px) scale(1.015);
+    box-shadow: 0 18px 34px rgb(99 141 255 / 0.34);
+  }
+
+  .membership-login-button:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .membership-benefit-card {
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  .membership-benefit-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 38px rgb(15 23 42 / 0.1);
+  }
+}
+
+@keyframes membership-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes membership-copy-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes membership-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes membership-sticker-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes membership-sticker-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .membership-hero-card,
+  .membership-copy,
+  .membership-sticker,
+  .membership-sticker-main,
+  .membership-sticker > svg,
+  .membership-sticker-main > svg,
+  .membership-benefit-card {
+    animation: none;
+    transition: none;
+    will-change: auto;
+  }
+}
