@@ -2,12 +2,7 @@ import { authenticateAndAuthorize } from './auth';
 import { HttpError, NotFoundError } from './errors';
 import { createAccountHandler, deleteAccountHandler, getAccountHandler, updateAccountHandler } from './handlers/account.handler';
 import { jsonHeaders } from './handlers/shared';
-import {
-	createSessionHandler,
-	debugSessionHandler,
-	logoutSessionHandler,
-	validateSessionHandler,
-} from './handlers/session.handler';
+import { createSessionHandler, debugSessionHandler, logoutSessionHandler, validateSessionHandler } from './handlers/session.handler';
 import type { Env, RouteDefinition } from './types';
 import { validateMethod } from './utils';
 
@@ -35,7 +30,10 @@ const resolveAccountRoute = (pathname: string, method: string): RouteDefinition 
 		return { method: 'POST', handler: createAccountHandler };
 	}
 
-	const segments = pathname.split('/').filter((segment) => segment.length > 0).map(decodePathSegment);
+	const segments = pathname
+		.split('/')
+		.filter((segment) => segment.length > 0)
+		.map(decodePathSegment);
 	if (segments[0] !== 'accounts') {
 		return null;
 	}
@@ -86,6 +84,7 @@ export default {
 			const authContext = await authenticateAndAuthorize(request, env, url.pathname);
 			return await route.handler(request, env, authContext.rawBody, route.params ?? {});
 		} catch (error) {
+			console.error(error);
 			if (error instanceof SyntaxError) {
 				return new Response(JSON.stringify({ error: { errorType: 'internal_server_error', message: 'Invalid JSON body' } }, null, 2), {
 					status: 400,
