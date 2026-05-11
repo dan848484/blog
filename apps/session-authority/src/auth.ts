@@ -125,7 +125,6 @@ const constantTimeEqual = (left: string, right: string) => {
 const escapeRegex = (s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
 
 const routeToRegex = (route: string): RegExp => {
-	//TODO: 以下の二つの似たifだけど、まとめれないか考えてみる。
 	if (route.endsWith('/*')) {
 		const baseRoute = escapeRegex(route.slice(0, -2));
 		return new RegExp(`^${baseRoute}(?:\\/.*)?$`);
