@@ -33,26 +33,6 @@ export default function MembershipPage() {
             </div>
           </div>
         </div>
-
-        <div className="membership-settings-card rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
-          <div className="membership-settings-card-icon mb-4" aria-hidden="true">
-            🙂
-          </div>
-          <h3 className="font-semibold tracking-tight">Emoji reactions</h3>
-          <p className="mt-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">
-            React to articles with lightweight member-only feedback once the feature is enabled.
-          </p>
-        </div>
-
-        <div className="membership-settings-card rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
-          <div className="membership-settings-card-icon mb-4" aria-hidden="true">
-            ✦
-          </div>
-          <h3 className="font-semibold tracking-tight">Member articles</h3>
-          <p className="mt-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">
-            A dedicated space for future member-only writing, notes, and experiments.
-          </p>
-        </div>
       </div>
     </div>
   );
