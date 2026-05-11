@@ -1,6 +1,13 @@
 import { authenticateAndAuthorize } from './auth';
 import { HttpError, NotFoundError } from './errors';
-import { createAccountHandler, deleteAccountHandler, getAccountHandler, updateAccountHandler } from './handlers/account.handler';
+import {
+	createAccountHandler,
+	deleteAccountHandler,
+	getAccountHandler,
+	hardDeleteAccountHandler,
+	listAccountsHandler,
+	updateAccountHandler,
+} from './handlers/account.handler';
 import { jsonHeaders } from './handlers/shared';
 import { createSessionHandler, debugSessionHandler, logoutSessionHandler, validateSessionHandler } from './handlers/session.handler';
 import type { Env, RouteDefinition } from './types';
@@ -62,8 +69,34 @@ const resolveAccountRoute = (pathname: string, method: string): RouteDefinition 
 	return null;
 };
 
+const resolveOpsAccountRoute = (pathname: string, _method: string): RouteDefinition | null => {
+	if (pathname === '/ops/accounts') {
+		return { method: 'GET', handler: listAccountsHandler };
+	}
+
+	const segments = pathname
+		.split('/')
+		.filter((segment) => segment.length > 0)
+		.map(decodePathSegment);
+	if (segments[0] !== 'ops' || segments[1] !== 'accounts') {
+		return null;
+	}
+
+	if (segments.length === 3) {
+		return {
+			method: 'DELETE',
+			handler: hardDeleteAccountHandler,
+			params: {
+				accountId: segments[2],
+			},
+		};
+	}
+
+	return null;
+};
+
 const resolveRoute = (pathname: string, method: string): RouteDefinition | null => {
-	return resolveSessionRoute(pathname, method) ?? resolveAccountRoute(pathname, method);
+	return resolveSessionRoute(pathname, method) ?? resolveOpsAccountRoute(pathname, method) ?? resolveAccountRoute(pathname, method);
 };
 
 export default {

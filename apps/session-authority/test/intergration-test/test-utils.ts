@@ -9,6 +9,8 @@ import type {
 	DebugSessionResponse,
 	ErrorType,
 	GetAccountResponse,
+	HardDeleteAccountResponse,
+	ListAccountsResponse,
 	LogoutSessionResponse,
 	RegisterAccountResponse,
 	UpdateAccountResponse,
@@ -79,9 +81,10 @@ export const get = async (
 	pathname: string,
 	options?: { clientId?: TestClientId; overrideHeaders?: Record<string, string>; timestamp?: string }
 ) => {
+	const signedPathname = new URL(`https://example.com${pathname}`).pathname;
 	const headers = await createSignedHeaders({
 		method: 'GET',
-		pathname,
+		pathname: signedPathname,
 		rawBody: '',
 		clientId: options?.clientId,
 		timestamp: options?.timestamp,
@@ -132,9 +135,10 @@ export const del = async (
 		overrideHeaders?: Record<string, string>;
 	}
 ) => {
+	const signedPathname = new URL(`https://example.com${pathname}`).pathname;
 	const headers = await createSignedHeaders({
 		method: 'DELETE',
-		pathname,
+		pathname: signedPathname,
 		rawBody: '',
 		clientId: options?.clientId,
 		timestamp: options?.timestamp,
@@ -318,6 +322,28 @@ export const deleteAccount = async (
 	return {
 		response,
 		payload: (await response.clone().json()) as DeleteAccountResponse,
+	};
+};
+
+export const listAccounts = async (
+	query = '',
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await get(`/ops/accounts${query}`, { clientId: 'ops-tool', ...options });
+	return {
+		response,
+		payload: (await response.clone().json()) as ListAccountsResponse,
+	};
+};
+
+export const hardDeleteAccount = async (
+	accountId: string,
+	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
+) => {
+	const response = await del(`/ops/accounts/${accountId}`, { clientId: 'ops-tool', ...options });
+	return {
+		response,
+		payload: (await response.clone().json()) as HardDeleteAccountResponse,
 	};
 };
 

@@ -1,15 +1,18 @@
-import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SessionRecord } from '../../src/types';
 import {
 	createSession,
 	debugSession,
+	del,
 	deleteAccount,
 	expectAccountPayload,
 	expectError,
 	get,
 	getAccountByIdentity,
 	getSessionStub,
+	hardDeleteAccount,
+	listAccounts,
 	logoutSession,
 	post,
 	registerAccount,
@@ -89,6 +92,11 @@ describe('session-authority integration', () => {
 			const { sessionId } = await createSession();
 			const { response } = await debugSession(sessionId);
 			expect(response.status).toBe(200);
+		});
+
+		it('returns 403 when next-web calls ops account routes', async () => {
+			const response = await get('/ops/accounts');
+			await expectError(response, 403, 'auth_client_not_allowed');
 		});
 	});
 
@@ -466,6 +474,116 @@ describe('session-authority integration', () => {
 		it('returns 404 for an unknown account', async () => {
 			const { response } = await deleteAccount(crypto.randomUUID());
 			await expectError(response, 404, 'account_not_found');
+		});
+	});
+
+	describe('GET /ops/accounts', () => {
+		it('lists accounts for ops-tool using created_desc by default', async () => {
+			const first = await registerAccount({ provider: 'yahoo', provider_user_id: 'ops-list-first' });
+			const second = await registerAccount({ provider: 'yahoo', provider_user_id: 'ops-list-second' });
+			if (!('data' in first.payload) || !('data' in second.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const { response, payload } = await listAccounts();
+
+			expect(response.status).toBe(200);
+			if (!('data' in payload)) {
+				throw new Error('Expected account list success response');
+			}
+			expect(payload.data.accounts.map((account) => account.accountId)).toEqual([
+				second.payload.data.account.accountId,
+				first.payload.data.account.accountId,
+			]);
+		});
+
+		it('supports n, provider, state, and q filters', async () => {
+			const yahoo = await registerAccount({ provider: 'yahoo', provider_user_id: 'filter-dan-yahoo' });
+			const google = await registerAccount({ provider: 'google', provider_user_id: 'filter-dan-google' });
+			if (!('data' in yahoo.payload) || !('data' in google.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			await updateAccount(yahoo.payload.data.account.accountId, { display_name: 'Dan' });
+
+			const { response, payload } = await listAccounts('?provider=yahoo&state=active&q=dan&n=1');
+
+			expect(response.status).toBe(200);
+			if (!('data' in payload)) {
+				throw new Error('Expected account list success response');
+			}
+			expect(payload.data.accounts).toHaveLength(1);
+			expect(payload.data.accounts[0].accountId).toBe(yahoo.payload.data.account.accountId);
+		});
+
+		it('sorts by last_login_desc', async () => {
+			const first = await registerAccount({ provider: 'yahoo', provider_user_id: 'last-login-first' });
+			const second = await registerAccount({ provider: 'yahoo', provider_user_id: 'last-login-second' });
+			if (!('data' in first.payload) || !('data' in second.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			await env.ACCOUNTS_DB.batch([
+				env.ACCOUNTS_DB.prepare(`UPDATE user_identities SET last_login_at = '2000-01-01 00:00:00' WHERE provider_user_id = ?`).bind(
+					'last-login-first'
+				),
+				env.ACCOUNTS_DB.prepare(`UPDATE user_identities SET last_login_at = '2000-01-02 00:00:00' WHERE provider_user_id = ?`).bind(
+					'last-login-second'
+				),
+			]);
+			await getAccountByIdentity('yahoo', 'last-login-first');
+
+			const { response, payload } = await listAccounts('?sort=last_login_desc');
+
+			expect(response.status).toBe(200);
+			if (!('data' in payload)) {
+				throw new Error('Expected account list success response');
+			}
+			expect(payload.data.accounts[0].accountId).toBe(first.payload.data.account.accountId);
+		});
+
+		it('returns 400 for invalid list query params', async () => {
+			await expectError(await get('/ops/accounts?n=0', { clientId: 'ops-tool' }), 400, 'account_list_query_invalid');
+			await expectError(await get('/ops/accounts?sort=invalid', { clientId: 'ops-tool' }), 400, 'account_list_query_invalid');
+			await expectError(await get('/ops/accounts?state=invalid', { clientId: 'ops-tool' }), 400, 'account_list_query_invalid');
+		});
+
+		it('returns 405 for POST', async () => {
+			const response = await post('/ops/accounts', {}, { clientId: 'ops-tool' });
+			await expectError(response, 405, 'method_not_allowed');
+		});
+	});
+
+	describe('DELETE /ops/accounts/:accountId', () => {
+		it('physically deletes an account and allows re-registration of the identity', async () => {
+			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'hard-delete-sub' });
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
+
+			const deletion = await hardDeleteAccount(created.payload.data.account.accountId);
+			expect(deletion.response.status).toBe(200);
+			expect(deletion.payload).toEqual({ data: {} });
+
+			const lookup = await getAccountByIdentity('yahoo', 'hard-delete-sub');
+			await expectError(lookup.response, 404, 'account_not_found');
+
+			const recreated = await registerAccount({ provider: 'yahoo', provider_user_id: 'hard-delete-sub' });
+			expect(recreated.response.status).toBe(201);
+			if (!('data' in recreated.payload)) {
+				throw new Error('Expected account success response');
+			}
+			expect(recreated.payload.data.account.accountId).not.toBe(created.payload.data.account.accountId);
+		});
+
+		it('returns 404 for an unknown account', async () => {
+			const { response } = await hardDeleteAccount(crypto.randomUUID());
+			await expectError(response, 404, 'account_not_found');
+		});
+
+		it('returns 403 for next-web', async () => {
+			const response = await del(`/ops/accounts/${crypto.randomUUID()}`);
+			await expectError(response, 403, 'auth_client_not_allowed');
 		});
 	});
 });

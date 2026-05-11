@@ -36,6 +36,7 @@ export interface UpdateAccountInput {
 }
 
 export type AccountState = 'onboarding' | 'active' | 'suspended' | 'deleted';
+export type AccountListSort = 'created_desc' | 'created_asc' | 'last_login_desc' | 'last_login_asc';
 
 export interface Account {
 	accountId: string;
@@ -57,6 +58,7 @@ export type ErrorType =
 	| 'display_name_required'
 	| 'account_not_found'
 	| 'account_deleted'
+	| 'account_list_query_invalid'
 	| 'account_registration_failed'
 	| 'method_not_allowed'
 	| 'auth_headers_missing'
@@ -96,6 +98,8 @@ export type GetAccountResponse = ApiResponse<{ account: Account }>;
 export type RegisterAccountResponse = ApiResponse<{ account: Account }>;
 export type UpdateAccountResponse = ApiResponse<{ account: Account }>;
 export type DeleteAccountResponse = ApiResponse<Record<string, never>>;
+export type ListAccountsResponse = ApiResponse<{ accounts: Account[] }>;
+export type HardDeleteAccountResponse = ApiResponse<Record<string, never>>;
 
 export interface Env {
 	ACCOUNTS_DB: D1Database;
