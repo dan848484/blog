@@ -535,6 +535,7 @@ table {
 }
 
 .membership-settings-primary-button,
+.membership-settings-secondary-button,
 .membership-settings-danger-button {
   transition:
     background-color 150ms ease,
@@ -623,6 +624,16 @@ table {
     background-color: rgb(229 229 229);
   }
 
+  .membership-settings-secondary-button:hover {
+    background-color: rgb(245 245 245);
+    box-shadow: 0 14px 30px rgb(15 23 42 / 0.1);
+    transform: translateY(-1px);
+  }
+
+  .dark .membership-settings-secondary-button:hover {
+    background-color: rgb(23 23 23);
+  }
+
   .membership-settings-danger-button:hover {
     background-color: #b91c1c;
     box-shadow: 0 14px 30px rgb(220 38 38 / 0.2);
@@ -630,6 +641,7 @@ table {
   }
 
   .membership-settings-primary-button:active,
+  .membership-settings-secondary-button:active,
   .membership-settings-danger-button:active {
     transform: translateY(0) scale(0.98);
   }
@@ -764,6 +776,7 @@ table {
   .membership-settings-nav-item,
   .membership-settings-input,
   .membership-settings-primary-button,
+  .membership-settings-secondary-button,
   .membership-settings-danger-button {
     animation: none;
     transition: none;

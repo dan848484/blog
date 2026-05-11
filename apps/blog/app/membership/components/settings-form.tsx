@@ -7,6 +7,7 @@ export function SettingsForm() {
   const [savedDisplayName, setSavedDisplayName] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const updateDisplayName = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -57,6 +58,25 @@ export function SettingsForm() {
     }
   };
 
+  const logout = async () => {
+    setStatus(null);
+    setIsLoggingOut(true);
+
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const payload = await response.json();
+
+      if (!response.ok) {
+        throw new Error(payload.message ?? payload.error ?? "Failed to log out");
+      }
+
+      window.location.assign("/membership");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Failed to log out.");
+      setIsLoggingOut(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <form
@@ -98,6 +118,28 @@ export function SettingsForm() {
           {isSaving ? "Saving..." : "Save display name"}
         </button>
       </form>
+
+      <div className="membership-settings-card rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="flex items-start gap-3">
+          <div className="membership-settings-card-icon" aria-hidden="true">
+            ↪
+          </div>
+          <div>
+            <h3 className="font-semibold tracking-tight">Sign out</h3>
+            <p className="mt-1 text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+              End this browser session without deleting your membership account.
+            </p>
+          </div>
+        </div>
+        <button
+          className="membership-settings-secondary-button mt-5 rounded-full border border-neutral-200 bg-white px-5 py-2.5 text-sm font-medium text-neutral-900 transition disabled:cursor-not-allowed disabled:opacity-60 dark:border-neutral-700 dark:bg-black dark:text-neutral-100"
+          disabled={isLoggingOut}
+          onClick={logout}
+          type="button"
+        >
+          {isLoggingOut ? "Signing out..." : "Sign out"}
+        </button>
+      </div>
 
       <div className="membership-settings-card membership-settings-danger rounded-3xl border border-red-200 bg-red-50 p-5 dark:border-red-950 dark:bg-red-950/30">
         <div className="flex items-start gap-3">
