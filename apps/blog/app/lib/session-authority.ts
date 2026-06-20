@@ -10,6 +10,7 @@ export type Account = {
   updatedAt: string;
   activatedAt: string | null;
   deletedAt: string | null;
+  lastLoginAt: string | null;
 };
 
 type ApiSuccess<T> = {

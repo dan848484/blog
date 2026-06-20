@@ -1,3 +1,4 @@
+import { ensureAccountExists, updateAccountLastLoginAt } from '../domain/accounts.service';
 import { BadRequestError, HttpError, InternalServerError, NotFoundError, UnauthorizedError } from '../errors';
 import { type ApiFailure, type ApiSuccess, type CreateSessionInput, type DebugSessionInput, type Env, type LogoutSessionInput, type RouteParams, type SessionRecord, type ValidateSessionInput } from '../types';
 import { getSessionStub, parseJsonString } from '../utils';
@@ -11,6 +12,7 @@ export const createSessionHandler = async (_request: Request, env: Env, rawBody:
 	if (!Number.isFinite(body.ttlSec) || body.ttlSec <= 0) {
 		throw new BadRequestError('ttlSec must be a positive number', 'ttl_sec_invalid');
 	}
+	await ensureAccountExists(env, body.userId);
 
 	const sessionId = crypto.randomUUID();
 	const stub = getSessionStub(sessionId, env);
@@ -25,6 +27,22 @@ export const createSessionHandler = async (_request: Request, env: Env, rawBody:
 	}
 
 	const payload = await createRes.json<ApiSuccess<{ userId: string; exp: number }>>();
+	try {
+		await updateAccountLastLoginAt(env, body.userId);
+	} catch (error) {
+		try {
+			const deleteRes = await stub.fetch('https://sessions/delete', { method: 'POST' });
+			if (!deleteRes.ok) {
+				console.error('Failed to delete session after last login update failure', await deleteRes.text());
+			}
+		} catch (deleteError) {
+			console.error('Failed to delete session after last login update failure', deleteError);
+		}
+
+		console.error('Failed to update account last login time', error);
+		throw new InternalServerError('Failed to update account last login time', 'account_last_login_update_failed');
+	}
+
 	return new Response(JSON.stringify({ data: { sessionId, exp: payload.data.exp } }, null, 2), {
 		status: 201,
 		headers: jsonHeaders,

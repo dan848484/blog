@@ -46,6 +46,7 @@ export interface Account {
 	updatedAt: string;
 	activatedAt: string | null;
 	deletedAt: string | null;
+	lastLoginAt: string | null;
 }
 
 export type ErrorType =
@@ -59,6 +60,7 @@ export type ErrorType =
 	| 'account_not_found'
 	| 'account_deleted'
 	| 'account_list_query_invalid'
+	| 'account_last_login_update_failed'
 	| 'account_registration_failed'
 	| 'method_not_allowed'
 	| 'auth_headers_missing'

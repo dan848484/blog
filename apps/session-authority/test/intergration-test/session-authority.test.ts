@@ -1,5 +1,5 @@
 import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionRecord } from '../../src/types';
 import {
 	createSession,
@@ -106,6 +106,40 @@ describe('session-authority integration', () => {
 
 			expect(payload.sessionId).not.toHaveLength(0);
 			expect(payload.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
+			const account = await env.ACCOUNTS_DB.prepare(`SELECT last_login_at FROM users WHERE public_id = ?`)
+				.bind('user-1')
+				.first<{ last_login_at: string | null }>();
+			expect(account?.last_login_at).toEqual(expect.any(String));
+		});
+
+		it('returns 404 when account does not exist', async () => {
+			const response = await post('/session/create', { userId: 'missing-account', ttlSec: 60 });
+			await expectError(response, 404, 'account_not_found');
+		});
+
+		it('deletes the created session when last login update fails', async () => {
+			const userId = 'last-login-update-failure';
+			await env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'active')`).bind(userId).run();
+			await env.ACCOUNTS_DB.prepare(
+				`CREATE TRIGGER fail_last_login_update
+				 BEFORE UPDATE OF last_login_at ON users
+				 BEGIN
+				     SELECT RAISE(FAIL, 'forced last login update failure');
+				 END`,
+			).run();
+
+			const sessionId = crypto.randomUUID();
+			const randomUuidSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue(sessionId);
+			try {
+				const response = await post('/session/create', { userId, ttlSec: 60 });
+				await expectError(response, 500, 'account_last_login_update_failed');
+
+				const debug = await debugSession(sessionId);
+				await expectError(debug.response, 404, 'session_not_found');
+			} finally {
+				randomUuidSpy.mockRestore();
+				await env.ACCOUNTS_DB.prepare(`DROP TRIGGER IF EXISTS fail_last_login_update`).run();
+			}
 		});
 
 		it('returns 400 when userId is missing', async () => {
@@ -353,6 +387,11 @@ describe('session-authority integration', () => {
 			expect(payload.data.account.accountId).toBe(created.payload.data.account.accountId);
 			expect(payload.data.account.state).toBe('onboarding');
 			expect(payload.data.account.displayName).toBeNull();
+			expect(payload.data.account.lastLoginAt).toBeNull();
+			const account = await env.ACCOUNTS_DB.prepare(`SELECT last_login_at FROM users WHERE public_id = ?`)
+				.bind(payload.data.account.accountId)
+				.first<{ last_login_at: string | null }>();
+			expect(account?.last_login_at).toBeNull();
 		});
 	});
 
@@ -368,6 +407,7 @@ describe('session-authority integration', () => {
 			expect(payload.data.account.displayName).toBeNull();
 			expect(payload.data.account.activatedAt).toBeNull();
 			expect(payload.data.account.deletedAt).toBeNull();
+			expect(payload.data.account.lastLoginAt).toBeNull();
 		});
 
 		it('returns the existing account on repeated registration', async () => {
@@ -524,14 +564,14 @@ describe('session-authority integration', () => {
 			}
 
 			await env.ACCOUNTS_DB.batch([
-				env.ACCOUNTS_DB.prepare(`UPDATE user_identities SET last_login_at = '2000-01-01 00:00:00' WHERE provider_user_id = ?`).bind(
-					'last-login-first'
+				env.ACCOUNTS_DB.prepare(`UPDATE users SET last_login_at = '2000-01-01 00:00:00' WHERE public_id = ?`).bind(
+					first.payload.data.account.accountId,
 				),
-				env.ACCOUNTS_DB.prepare(`UPDATE user_identities SET last_login_at = '2000-01-02 00:00:00' WHERE provider_user_id = ?`).bind(
-					'last-login-second'
+				env.ACCOUNTS_DB.prepare(`UPDATE users SET last_login_at = '2000-01-02 00:00:00' WHERE public_id = ?`).bind(
+					second.payload.data.account.accountId,
 				),
 			]);
-			await getAccountByIdentity('yahoo', 'last-login-first');
+			await createSession({ userId: first.payload.data.account.accountId });
 
 			const { response, payload } = await listAccounts('?sort=last_login_desc');
 
@@ -540,6 +580,13 @@ describe('session-authority integration', () => {
 				throw new Error('Expected account list success response');
 			}
 			expect(payload.data.accounts[0].accountId).toBe(first.payload.data.account.accountId);
+			expect(payload.data.accounts[0].lastLoginAt).toEqual(expect.any(String));
+
+			const ascending = await listAccounts('?sort=last_login_asc');
+			if (!('data' in ascending.payload)) {
+				throw new Error('Expected account list success response');
+			}
+			expect(ascending.payload.data.accounts[0].accountId).toBe(second.payload.data.account.accountId);
 		});
 
 		it('returns 400 for invalid list query params', async () => {

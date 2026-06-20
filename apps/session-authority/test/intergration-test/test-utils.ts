@@ -164,13 +164,16 @@ export const createSession = async (
 	overrides?: Partial<{ userId: string; ttlSec: number }>,
 	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
 ) => {
+	const body = {
+		userId: 'user-1',
+		ttlSec: 60,
+		...overrides,
+	};
+	await env.ACCOUNTS_DB.prepare(`INSERT OR IGNORE INTO users (public_id, state) VALUES (?, 'active')`).bind(body.userId).run();
+
 	const response = await post<CreateSessionResponse>(
 		'/session/create',
-		{
-			userId: 'user-1',
-			ttlSec: 60,
-			...overrides,
-		},
+		body,
 		options
 	);
 
@@ -229,7 +232,7 @@ export const debugSession = async (
 	);
 	return {
 		response,
-		payload: (await response.json()) as DebugSessionResponse,
+		payload: (await response.clone().json()) as DebugSessionResponse,
 	};
 };
 
@@ -251,7 +254,8 @@ export const ensureAccountsSchema = async () => {
 			updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			activated_at TEXT,
 			suspended_at TEXT,
-			deleted_at TEXT
+			deleted_at TEXT,
+			last_login_at TEXT
 		)`),
 		env.ACCOUNTS_DB.prepare(`CREATE INDEX IF NOT EXISTS users_state_idx ON users (state)`),
 		env.ACCOUNTS_DB.prepare(`CREATE TABLE IF NOT EXISTS user_identities (
@@ -262,7 +266,6 @@ export const ensureAccountsSchema = async () => {
 			email TEXT,
 			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			last_login_at TEXT,
 			FOREIGN KEY (user_id) REFERENCES users (id),
 			UNIQUE (provider, provider_user_id)
 		)`),
@@ -352,4 +355,5 @@ export const expectAccountPayload = (account: Account) => {
 	expect(account.state).toEqual(expect.any(String));
 	expect(account.createdAt).toEqual(expect.any(String));
 	expect(account.updatedAt).toEqual(expect.any(String));
+	expect(account.lastLoginAt === null || typeof account.lastLoginAt === 'string').toBe(true);
 };

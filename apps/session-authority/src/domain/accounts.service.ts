@@ -10,6 +10,7 @@ type AccountRow = {
 	updated_at: string;
 	activated_at: string | null;
 	deleted_at: string | null;
+	last_login_at: string | null;
 };
 
 const mapAccountRow = (row: AccountRow): Account => {
@@ -23,6 +24,7 @@ const mapAccountRow = (row: AccountRow): Account => {
 		updatedAt: row.updated_at,
 		activatedAt: row.activated_at,
 		deletedAt: row.deleted_at,
+		lastLoginAt: row.last_login_at,
 	};
 };
 
@@ -34,7 +36,8 @@ const selectAccountColumns = `
 	users.created_at,
 	users.updated_at,
 	users.activated_at,
-	users.deleted_at
+	users.deleted_at,
+	users.last_login_at
 `;
 
 const getAccountRowByIdentity = async (env: Env, provider: string, providerUserId: string) => {
@@ -45,7 +48,7 @@ const getAccountRowByIdentity = async (env: Env, provider: string, providerUserI
 		INNER JOIN users ON users.id = user_identities.user_id
 		WHERE user_identities.provider = ?
 			AND user_identities.provider_user_id = ?
-		LIMIT 1`
+		LIMIT 1`,
 	)
 		.bind(provider, providerUserId)
 		.first<AccountRow>();
@@ -57,7 +60,7 @@ const getAccountRowByAccountId = async (env: Env, accountId: string) => {
 			${selectAccountColumns}
 		FROM users
 		WHERE public_id = ?
-		LIMIT 1`
+		LIMIT 1`,
 	)
 		.bind(accountId)
 		.first<AccountRow>();
@@ -84,18 +87,6 @@ const getListAccountsOrderBy = (sort: AccountListSort) => {
 	}
 };
 
-const updateIdentityLastLoginAt = async (env: Env, provider: string, providerUserId: string) => {
-	await env.ACCOUNTS_DB.prepare(
-		`UPDATE user_identities
-		 SET last_login_at = CURRENT_TIMESTAMP,
-		 	 updated_at = CURRENT_TIMESTAMP
-		 WHERE provider = ?
-		   AND provider_user_id = ?`
-	)
-		.bind(provider, providerUserId)
-		.run();
-};
-
 const createAccountTransaction = async (env: Env, accountId: string, provider: string, providerUserId: string) => {
 	// Ideally this registration flow would be wrapped in a real SQL transaction so
 	// `users` and `user_identities` are committed atomically. In the current D1
@@ -107,7 +98,7 @@ const createAccountTransaction = async (env: Env, accountId: string, provider: s
 
 	try {
 		await session
-			.prepare(`INSERT INTO user_identities (user_id, provider, provider_user_id, last_login_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`)
+			.prepare(`INSERT INTO user_identities (user_id, provider, provider_user_id) VALUES (?, ?, ?)`)
 			.bind(userId, provider, providerUserId)
 			.run();
 	} catch (error) {
@@ -124,14 +115,12 @@ export const getAccountByIdentity = async (env: Env, provider: string, providerU
 		throw new NotFoundError('Account not found', 'account_not_found');
 	}
 
-	await updateIdentityLastLoginAt(env, provider, providerUserId);
 	return mapAccountRow(row);
 };
 
 export const registerAccount = async (env: Env, provider: string, providerUserId: string) => {
 	const existing = await getAccountRowByIdentity(env, provider, providerUserId);
 	if (existing) {
-		await updateIdentityLastLoginAt(env, provider, providerUserId);
 		return mapAccountRow(existing);
 	}
 
@@ -173,7 +162,7 @@ export const updateAccountDisplayName = async (env: Env, accountId: string, disp
 			 	 state = 'active',
 			 	 activated_at = CURRENT_TIMESTAMP,
 			 	 updated_at = CURRENT_TIMESTAMP
-			 WHERE public_id = ?`
+			 WHERE public_id = ?`,
 		)
 			.bind(trimmedDisplayName, accountId)
 			.run();
@@ -182,7 +171,7 @@ export const updateAccountDisplayName = async (env: Env, accountId: string, disp
 			`UPDATE users
 			 SET display_name = ?,
 			 	 updated_at = CURRENT_TIMESTAMP
-			 WHERE public_id = ?`
+			 WHERE public_id = ?`,
 		)
 			.bind(trimmedDisplayName, accountId)
 			.run();
@@ -208,10 +197,32 @@ export const softDeleteAccount = async (env: Env, accountId: string) => {
 			 SET state = 'deleted',
 			 	 deleted_at = CURRENT_TIMESTAMP,
 			 	 updated_at = CURRENT_TIMESTAMP
-			 WHERE public_id = ?`
+			 WHERE public_id = ?`,
 		)
 			.bind(accountId)
 			.run();
+	}
+};
+
+export const ensureAccountExists = async (env: Env, accountId: string) => {
+	const existing = await getAccountRowByAccountId(env, accountId);
+	if (!existing) {
+		throw new NotFoundError('Account not found', 'account_not_found');
+	}
+};
+
+export const updateAccountLastLoginAt = async (env: Env, accountId: string) => {
+	const result = await env.ACCOUNTS_DB.prepare(
+		`UPDATE users
+		 SET last_login_at = CURRENT_TIMESTAMP,
+		     updated_at = CURRENT_TIMESTAMP
+		 WHERE public_id = ?`,
+	)
+		.bind(accountId)
+		.run();
+
+	if (result.meta.changes === 0) {
+		throw new NotFoundError('Account not found', 'account_not_found');
 	}
 };
 
@@ -226,7 +237,7 @@ export const listAccounts = async (env: Env, filters: ListAccountsFilters, n: nu
 				FROM user_identities
 				WHERE user_identities.user_id = users.id
 				  AND user_identities.provider = ?
-			)`
+			)`,
 		);
 		bindValues.push(filters.provider);
 	}
@@ -248,7 +259,7 @@ export const listAccounts = async (env: Env, filters: ListAccountsFilters, n: nu
 					WHERE user_identities.user_id = users.id
 					  AND user_identities.provider_user_id LIKE ? ESCAPE '\\'
 				)
-			)`
+			)`,
 		);
 		bindValues.push(likePattern, likePattern, likePattern);
 	}
@@ -257,16 +268,11 @@ export const listAccounts = async (env: Env, filters: ListAccountsFilters, n: nu
 	const orderBySql = getListAccountsOrderBy(sort);
 	const result = await env.ACCOUNTS_DB.prepare(
 		`SELECT
-			${selectAccountColumns},
-			(
-				SELECT MAX(user_identities.last_login_at)
-				FROM user_identities
-				WHERE user_identities.user_id = users.id
-			) AS last_login_at
+			${selectAccountColumns}
 		FROM users
 		${whereSql}
 		ORDER BY ${orderBySql}
-		LIMIT ?`
+		LIMIT ?`,
 	)
 		.bind(...bindValues, n)
 		.all<AccountRow>();
