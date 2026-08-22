@@ -55,6 +55,15 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 - Do not manually edit generated or runtime directories such as `.next` and `.wrangler`.
 - Ignore `node_modules` when inspecting or editing source code unless the task explicitly requires package internals.
 
+## D1 Database Configuration Synchronization
+
+- `db/wrangler.jsonc` manages the shared D1 databases, while `apps/session-authority/wrangler.jsonc` defines the D1 bindings used by the Worker at runtime.
+- When a D1 database is created, renamed, replaced, or receives a new database ID, update both Wrangler configuration files in the same change.
+- Keep `database_name` and `database_id` synchronized for every affected environment: development/default, `stg`, and `prod`.
+- Do not leave a placeholder database ID in the Worker configuration after the corresponding database has been created and its real ID is present in `db/wrangler.jsonc`.
+- Before completing a Worker database-binding change, compare the two configurations and run a Wrangler deployment dry-run for each affected environment. Use `pnpm --dir apps/session-authority exec wrangler deploy --dry-run` for the default environment and add `--env stg` or `--env prod` for named environments.
+- Schema migrations remain under `db/migrations/`; do not duplicate migration files under the Worker app merely to keep the binding configuration synchronized.
+
 ## Validation Rules
 
 - For changes in `apps/session-authority`, run unit tests with:
