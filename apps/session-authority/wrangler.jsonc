@@ -40,8 +40,7 @@
 				{
 					"binding": "ACCOUNTS_DB",
 					"database_name": "accounts-prod-db",
-					// Replace this after creating the production accounts database.
-					"database_id": "00000000-0000-0000-0000-000000000000",
+					"database_id": "b9581771-1dc9-4da5-8deb-281cb49fed99",
 				},
 			],
 		},
