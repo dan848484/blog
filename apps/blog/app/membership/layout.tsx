@@ -17,7 +17,7 @@ export default async function MembershipLayout({ children }: { children: React.R
     <section className="membership-settings-shell mb-12">
       <div className="membership-settings-heading mb-6">
         <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Membership</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tighter">Member Area</h1>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tighter">dan-dev.me</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-300">
           Manage your member profile and account from a focused settings space.
         </p>
@@ -33,7 +33,9 @@ export default async function MembershipLayout({ children }: { children: React.R
                   className="membership-settings-nav-item rounded-2xl px-3 py-2 text-sm transition hover:bg-white hover:shadow-sm dark:hover:bg-neutral-800"
                 >
                   <span className="block font-medium text-neutral-900 dark:text-neutral-100">{item.label}</span>
-                  <span className="hidden text-xs text-neutral-500 dark:text-neutral-400 md:block">{item.description}</span>
+                  <span className="hidden text-xs text-neutral-500 dark:text-neutral-400 md:block">
+                    {item.description}
+                  </span>
                 </Link>
               ))}
             </nav>

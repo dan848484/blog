@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { DangerZoneIcon, ProfileIcon, SignOutIcon } from "./icons/settings-icons";
+
 export function SettingsForm() {
   const [displayName, setDisplayName] = useState("");
   const [savedDisplayName, setSavedDisplayName] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export function SettingsForm() {
       >
         <div className="mb-5 flex items-start gap-3">
           <div className="membership-settings-card-icon" aria-hidden="true">
-            ✎
+            <ProfileIcon />
           </div>
           <div>
             <h3 className="font-semibold tracking-tight">Profile</h3>
@@ -122,7 +124,7 @@ export function SettingsForm() {
       <div className="membership-settings-card rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
         <div className="flex items-start gap-3">
           <div className="membership-settings-card-icon" aria-hidden="true">
-            ↪
+            <SignOutIcon />
           </div>
           <div>
             <h3 className="font-semibold tracking-tight">Sign out</h3>
@@ -144,7 +146,7 @@ export function SettingsForm() {
       <div className="membership-settings-card membership-settings-danger rounded-3xl border border-red-200 bg-red-50 p-5 dark:border-red-950 dark:bg-red-950/30">
         <div className="flex items-start gap-3">
           <div className="membership-settings-danger-icon" aria-hidden="true">
-            !
+            <DangerZoneIcon />
           </div>
           <div>
             <h3 className="font-semibold tracking-tight text-red-700 dark:text-red-300">Danger zone</h3>

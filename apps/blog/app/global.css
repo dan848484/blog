@@ -31,8 +31,17 @@
 
 html {
   min-width: 360px;
-  font-family: var(--font-line-seed), ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial,
-    "Apple Color Emoji", "Segoe UI Emoji";
+  font-family:
+    var(--font-line-seed),
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Helvetica,
+    Arial,
+    "Apple Color Emoji",
+    "Segoe UI Emoji";
 }
 
 .prose .anchor {
@@ -406,7 +415,9 @@ table {
 }
 
 .membership-login-button {
-  transition: transform 150ms ease, box-shadow 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .membership-benefit-card {
@@ -440,15 +451,11 @@ table {
 }
 
 .membership-settings-sidebar {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(245 245 245 / 0.72)),
-    rgb(245 245 245 / 0.88);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(245 245 245 / 0.72)), rgb(245 245 245 / 0.88);
 }
 
 .dark .membership-settings-sidebar {
-  background:
-    linear-gradient(180deg, rgb(38 38 38 / 0.72), rgb(23 23 23 / 0.72)),
-    rgb(23 23 23 / 0.88);
+  background: linear-gradient(180deg, rgb(38 38 38 / 0.72), rgb(23 23 23 / 0.72)), rgb(23 23 23 / 0.88);
 }
 
 .membership-settings-nav-item {
@@ -475,9 +482,7 @@ table {
   }
 
   .membership-settings-sidebar {
-    background:
-      linear-gradient(180deg, rgb(38 38 38 / 0.72), rgb(23 23 23 / 0.72)),
-      rgb(23 23 23 / 0.88);
+    background: linear-gradient(180deg, rgb(38 38 38 / 0.72), rgb(23 23 23 / 0.72)), rgb(23 23 23 / 0.88);
   }
 
   .membership-settings-content {
@@ -565,17 +570,6 @@ table {
   pointer-events: none;
 }
 
-.membership-overview-badge {
-  position: relative;
-  display: grid;
-  width: 7rem;
-  height: 7rem;
-  flex: 0 0 auto;
-  place-items: center;
-  filter: drop-shadow(0 18px 26px rgb(15 23 42 / 0.14));
-  transform: translateZ(0);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .membership-login-button:hover {
     transform: translateY(-2px) scale(1.015);
@@ -587,7 +581,9 @@ table {
   }
 
   .membership-benefit-card {
-    transition: transform 180ms ease, box-shadow 180ms ease;
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease;
   }
 
   .membership-benefit-card:hover {
