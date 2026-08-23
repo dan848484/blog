@@ -23,7 +23,7 @@ export default async function MembershipLayout({ children }: { children: React.R
         </p>
       </div>
       <div className="membership-settings-window overflow-hidden rounded-[2rem] border border-neutral-200 bg-neutral-50 shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
-        <div className="grid min-h-[420px] md:grid-cols-[180px_1fr]">
+        <div className="grid md:min-h-[420px] md:grid-cols-[180px_1fr]">
           <aside className="membership-settings-sidebar border-b border-neutral-200 bg-neutral-100/80 p-3 dark:border-neutral-800 dark:bg-neutral-900/70 md:border-b-0 md:border-r">
             <nav className="flex gap-2 md:flex-col">
               {membershipNavItems.map((item) => (
