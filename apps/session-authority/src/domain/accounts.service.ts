@@ -1,5 +1,5 @@
 import { BadRequestError, NotFoundError } from '../errors';
-import type { Account, AccountListSort, AccountState, Env } from '../types';
+import type { Account, AccountState, Env } from '../types';
 
 type AccountRow = {
 	id: number;
@@ -64,27 +64,6 @@ const getAccountRowByAccountId = async (env: Env, accountId: string) => {
 	)
 		.bind(accountId)
 		.first<AccountRow>();
-};
-
-export type ListAccountsFilters = {
-	provider?: string;
-	state?: AccountState;
-	q?: string;
-};
-
-const escapeLikePattern = (s: string) => s.replace(/[\\%_]/g, (match) => `\\${match}`);
-
-const getListAccountsOrderBy = (sort: AccountListSort) => {
-	switch (sort) {
-		case 'created_asc':
-			return 'users.created_at ASC, users.id ASC';
-		case 'last_login_desc':
-			return 'last_login_at IS NULL ASC, last_login_at DESC, users.created_at DESC, users.id DESC';
-		case 'last_login_asc':
-			return 'last_login_at IS NULL ASC, last_login_at ASC, users.created_at ASC, users.id ASC';
-		case 'created_desc':
-			return 'users.created_at DESC, users.id DESC';
-	}
 };
 
 const createAccountTransaction = async (env: Env, accountId: string, provider: string, providerUserId: string) => {
@@ -224,70 +203,4 @@ export const updateAccountLastLoginAt = async (env: Env, accountId: string) => {
 	if (result.meta.changes === 0) {
 		throw new NotFoundError('Account not found', 'account_not_found');
 	}
-};
-
-export const listAccounts = async (env: Env, filters: ListAccountsFilters, n: number, sort: AccountListSort) => {
-	const whereClauses: string[] = [];
-	const bindValues: Array<string | number> = [];
-
-	if (filters.provider) {
-		whereClauses.push(
-			`EXISTS (
-				SELECT 1
-				FROM user_identities
-				WHERE user_identities.user_id = users.id
-				  AND user_identities.provider = ?
-			)`,
-		);
-		bindValues.push(filters.provider);
-	}
-
-	if (filters.state) {
-		whereClauses.push(`users.state = ?`);
-		bindValues.push(filters.state);
-	}
-
-	if (filters.q) {
-		const likePattern = `%${escapeLikePattern(filters.q)}%`;
-		whereClauses.push(
-			`(
-				users.public_id LIKE ? ESCAPE '\\'
-				OR users.display_name LIKE ? ESCAPE '\\'
-				OR EXISTS (
-					SELECT 1
-					FROM user_identities
-					WHERE user_identities.user_id = users.id
-					  AND user_identities.provider_user_id LIKE ? ESCAPE '\\'
-				)
-			)`,
-		);
-		bindValues.push(likePattern, likePattern, likePattern);
-	}
-
-	const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
-	const orderBySql = getListAccountsOrderBy(sort);
-	const result = await env.ACCOUNTS_DB.prepare(
-		`SELECT
-			${selectAccountColumns}
-		FROM users
-		${whereSql}
-		ORDER BY ${orderBySql}
-		LIMIT ?`,
-	)
-		.bind(...bindValues, n)
-		.all<AccountRow>();
-
-	return result.results.map(mapAccountRow);
-};
-
-export const hardDeleteAccount = async (env: Env, accountId: string) => {
-	const existing = await getAccountRowByAccountId(env, accountId);
-	if (!existing) {
-		throw new NotFoundError('Account not found', 'account_not_found');
-	}
-
-	await env.ACCOUNTS_DB.batch([
-		env.ACCOUNTS_DB.prepare(`DELETE FROM user_identities WHERE user_id = ?`).bind(existing.id),
-		env.ACCOUNTS_DB.prepare(`DELETE FROM users WHERE id = ?`).bind(existing.id),
-	]);
 };

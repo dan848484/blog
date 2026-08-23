@@ -9,8 +9,6 @@ import type {
 	DebugSessionResponse,
 	ErrorType,
 	GetAccountResponse,
-	HardDeleteAccountResponse,
-	ListAccountsResponse,
 	LogoutSessionResponse,
 	RegisterAccountResponse,
 	UpdateAccountResponse,
@@ -347,28 +345,6 @@ export const deleteAccount = async (
 	return {
 		response,
 		payload: (await response.clone().json()) as DeleteAccountResponse,
-	};
-};
-
-export const listAccounts = async (
-	query = '',
-	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
-) => {
-	const response = await get(`/ops/accounts${query}`, { clientId: 'ops-tool', ...options });
-	return {
-		response,
-		payload: (await response.clone().json()) as ListAccountsResponse,
-	};
-};
-
-export const hardDeleteAccount = async (
-	accountId: string,
-	options?: { clientId?: TestClientId; timestamp?: string; overrideHeaders?: Record<string, string> }
-) => {
-	const response = await del(`/ops/accounts/${accountId}`, { clientId: 'ops-tool', ...options });
-	return {
-		response,
-		payload: (await response.clone().json()) as HardDeleteAccountResponse,
 	};
 };
 

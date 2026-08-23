@@ -5,15 +5,12 @@ import {
 	createSession,
 	createSignedHeaders,
 	debugSession,
-	del,
 	deleteAccount,
 	expectAccountPayload,
 	expectError,
 	get,
 	getAccountByIdentity,
 	getSessionStub,
-	hardDeleteAccount,
-	listAccounts,
 	logoutSession,
 	post,
 	registerAccount,
@@ -93,11 +90,6 @@ describe('session-authority integration', () => {
 			const { sessionId } = await createSession();
 			const { response } = await debugSession(sessionId);
 			expect(response.status).toBe(200);
-		});
-
-		it('returns 403 when next-web calls ops account routes', async () => {
-			const response = await get('/ops/accounts');
-			await expectError(response, 403, 'auth_client_not_allowed');
 		});
 	});
 
@@ -394,6 +386,43 @@ describe('session-authority integration', () => {
 				.first<{ last_login_at: string | null }>();
 			expect(account?.last_login_at).toBeNull();
 		});
+
+		it('accepts the same signature regardless of query param order', async () => {
+			await registerAccount({ provider: 'yahoo', provider_user_id: 'query-order-1' });
+
+			const headers = await createSignedHeaders({
+				method: 'GET',
+				pathname: '/accounts/yahoo/query-order-1',
+				search: '?foo=1&bar=2',
+				rawBody: '',
+			});
+
+			// Wire order differs from the order used to compute the signature above;
+			// canonicalization must make both resolve to the same signed request.
+			const response = await SELF.fetch('https://example.com/accounts/yahoo/query-order-1?bar=2&foo=1', {
+				method: 'GET',
+				headers,
+			});
+			expect(response.status).toBe(200);
+		});
+
+		it('rejects a request whose query string was tampered with after signing', async () => {
+			await registerAccount({ provider: 'yahoo', provider_user_id: 'query-tamper-1' });
+
+			const headers = await createSignedHeaders({
+				method: 'GET',
+				pathname: '/accounts/yahoo/query-tamper-1',
+				search: '?n=1',
+				rawBody: '',
+			});
+
+			// Signature was computed for n=1; widening it to n=200 must invalidate it.
+			const response = await SELF.fetch('https://example.com/accounts/yahoo/query-tamper-1?n=200', {
+				method: 'GET',
+				headers,
+			});
+			await expectError(response, 401, 'auth_invalid_signature');
+		});
 	});
 
 	describe('POST /accounts', () => {
@@ -518,159 +547,4 @@ describe('session-authority integration', () => {
 		});
 	});
 
-	describe('GET /ops/accounts', () => {
-		it('lists accounts for ops-tool using created_desc by default', async () => {
-			const first = await registerAccount({ provider: 'yahoo', provider_user_id: 'ops-list-first' });
-			const second = await registerAccount({ provider: 'yahoo', provider_user_id: 'ops-list-second' });
-			if (!('data' in first.payload) || !('data' in second.payload)) {
-				throw new Error('Expected account success response');
-			}
-
-			const { response, payload } = await listAccounts();
-
-			expect(response.status).toBe(200);
-			if (!('data' in payload)) {
-				throw new Error('Expected account list success response');
-			}
-			expect(payload.data.accounts.map((account) => account.accountId)).toEqual([
-				second.payload.data.account.accountId,
-				first.payload.data.account.accountId,
-			]);
-		});
-
-		it('supports n, provider, state, and q filters', async () => {
-			const yahoo = await registerAccount({ provider: 'yahoo', provider_user_id: 'filter-dan-yahoo' });
-			const google = await registerAccount({ provider: 'google', provider_user_id: 'filter-dan-google' });
-			if (!('data' in yahoo.payload) || !('data' in google.payload)) {
-				throw new Error('Expected account success response');
-			}
-
-			await updateAccount(yahoo.payload.data.account.accountId, { display_name: 'Dan' });
-
-			const { response, payload } = await listAccounts('?provider=yahoo&state=active&q=dan&n=1');
-
-			expect(response.status).toBe(200);
-			if (!('data' in payload)) {
-				throw new Error('Expected account list success response');
-			}
-			expect(payload.data.accounts).toHaveLength(1);
-			expect(payload.data.accounts[0].accountId).toBe(yahoo.payload.data.account.accountId);
-		});
-
-		it('sorts by last_login_desc', async () => {
-			const first = await registerAccount({ provider: 'yahoo', provider_user_id: 'last-login-first' });
-			const second = await registerAccount({ provider: 'yahoo', provider_user_id: 'last-login-second' });
-			if (!('data' in first.payload) || !('data' in second.payload)) {
-				throw new Error('Expected account success response');
-			}
-
-			await env.ACCOUNTS_DB.batch([
-				env.ACCOUNTS_DB.prepare(`UPDATE users SET last_login_at = '2000-01-01 00:00:00' WHERE public_id = ?`).bind(
-					first.payload.data.account.accountId,
-				),
-				env.ACCOUNTS_DB.prepare(`UPDATE users SET last_login_at = '2000-01-02 00:00:00' WHERE public_id = ?`).bind(
-					second.payload.data.account.accountId,
-				),
-			]);
-			await createSession({ userId: first.payload.data.account.accountId });
-
-			const { response, payload } = await listAccounts('?sort=last_login_desc');
-
-			expect(response.status).toBe(200);
-			if (!('data' in payload)) {
-				throw new Error('Expected account list success response');
-			}
-			expect(payload.data.accounts[0].accountId).toBe(first.payload.data.account.accountId);
-			expect(payload.data.accounts[0].lastLoginAt).toEqual(expect.any(String));
-
-			const ascending = await listAccounts('?sort=last_login_asc');
-			if (!('data' in ascending.payload)) {
-				throw new Error('Expected account list success response');
-			}
-			expect(ascending.payload.data.accounts[0].accountId).toBe(second.payload.data.account.accountId);
-		});
-
-		it('returns 400 for invalid list query params', async () => {
-			await expectError(await get('/ops/accounts?n=0', { clientId: 'ops-tool' }), 400, 'account_list_query_invalid');
-			await expectError(await get('/ops/accounts?sort=invalid', { clientId: 'ops-tool' }), 400, 'account_list_query_invalid');
-			await expectError(await get('/ops/accounts?state=invalid', { clientId: 'ops-tool' }), 400, 'account_list_query_invalid');
-		});
-
-		it('returns 405 for POST', async () => {
-			const response = await post('/ops/accounts', {}, { clientId: 'ops-tool' });
-			await expectError(response, 405, 'method_not_allowed');
-		});
-
-		it('accepts the same signature regardless of query param order', async () => {
-			await registerAccount({ provider: 'yahoo', provider_user_id: 'query-order-1' });
-
-			const headers = await createSignedHeaders({
-				method: 'GET',
-				pathname: '/ops/accounts',
-				search: '?state=active&provider=yahoo',
-				rawBody: '',
-				clientId: 'ops-tool',
-			});
-
-			// Wire order differs from the order used to compute the signature above;
-			// canonicalization must make both resolve to the same signed request.
-			const response = await SELF.fetch('https://example.com/ops/accounts?provider=yahoo&state=active', {
-				method: 'GET',
-				headers,
-			});
-			expect(response.status).toBe(200);
-		});
-
-		it('rejects a request whose query string was tampered with after signing', async () => {
-			await registerAccount({ provider: 'yahoo', provider_user_id: 'query-tamper-1' });
-
-			const headers = await createSignedHeaders({
-				method: 'GET',
-				pathname: '/ops/accounts',
-				search: '?n=1',
-				rawBody: '',
-				clientId: 'ops-tool',
-			});
-
-			// Signature was computed for n=1; widening it to n=200 must invalidate it.
-			const response = await SELF.fetch('https://example.com/ops/accounts?n=200', {
-				method: 'GET',
-				headers,
-			});
-			await expectError(response, 401, 'auth_invalid_signature');
-		});
-	});
-
-	describe('DELETE /ops/accounts/:accountId', () => {
-		it('physically deletes an account and allows re-registration of the identity', async () => {
-			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'hard-delete-sub' });
-			if (!('data' in created.payload)) {
-				throw new Error('Expected account success response');
-			}
-
-			const deletion = await hardDeleteAccount(created.payload.data.account.accountId);
-			expect(deletion.response.status).toBe(200);
-			expect(deletion.payload).toEqual({ data: {} });
-
-			const lookup = await getAccountByIdentity('yahoo', 'hard-delete-sub');
-			await expectError(lookup.response, 404, 'account_not_found');
-
-			const recreated = await registerAccount({ provider: 'yahoo', provider_user_id: 'hard-delete-sub' });
-			expect(recreated.response.status).toBe(201);
-			if (!('data' in recreated.payload)) {
-				throw new Error('Expected account success response');
-			}
-			expect(recreated.payload.data.account.accountId).not.toBe(created.payload.data.account.accountId);
-		});
-
-		it('returns 404 for an unknown account', async () => {
-			const { response } = await hardDeleteAccount(crypto.randomUUID());
-			await expectError(response, 404, 'account_not_found');
-		});
-
-		it('returns 403 for next-web', async () => {
-			const response = await del(`/ops/accounts/${crypto.randomUUID()}`);
-			await expectError(response, 403, 'auth_client_not_allowed');
-		});
-	});
 });
