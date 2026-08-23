@@ -73,8 +73,22 @@ const getAuthClientConfig = (env: Env, clientId: string) => {
 	return clientConfig;
 };
 
-const createCanonicalRequest = (method: string, pathname: string, timestamp: string, rawBody: string) => {
-	return [method.toUpperCase(), pathname, timestamp, rawBody].join('\n');
+// Sort query params by key (then value) so the caller can send them in any order
+// while client and server still compute the same canonical string to sign.
+export const canonicalizeQuery = (search: string) => {
+	const params = new URLSearchParams(search);
+	const entries = Array.from(params.entries()).sort(([aKey, aValue], [bKey, bValue]) => {
+		if (aKey !== bKey) {
+			return aKey < bKey ? -1 : 1;
+		}
+		return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+	});
+
+	return entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+};
+
+const createCanonicalRequest = (method: string, pathname: string, canonicalQuery: string, timestamp: string, rawBody: string) => {
+	return [method.toUpperCase(), pathname, canonicalQuery, timestamp, rawBody].join('\n');
 };
 
 const parseTimestamp = (timestamp: string) => {
@@ -150,7 +164,7 @@ export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientC
 	return null;
 };
 
-export const authenticateAndAuthorize = async (request: Request, env: Env, pathname: string): Promise<AuthContext> => {
+export const authenticateAndAuthorize = async (request: Request, env: Env, pathname: string, search: string): Promise<AuthContext> => {
 	const clientId = request.headers.get(CLIENT_ID_HEADER);
 	const timestamp = request.headers.get(TIMESTAMP_HEADER);
 	const signature = request.headers.get(SIGNATURE_HEADER);
@@ -172,7 +186,8 @@ export const authenticateAndAuthorize = async (request: Request, env: Env, pathn
 	}
 
 	const rawBody = await request.text();
-	const canonicalRequest = createCanonicalRequest(request.method, pathname, timestamp, rawBody);
+	const canonicalQuery = canonicalizeQuery(search);
+	const canonicalRequest = createCanonicalRequest(request.method, pathname, canonicalQuery, timestamp, rawBody);
 	const expectedSignature = await signCanonicalRequest(clientConfig.secret, canonicalRequest);
 	if (!constantTimeEqual(signature, expectedSignature)) {
 		throw new UnauthorizedError('Invalid signature', 'auth_invalid_signature');

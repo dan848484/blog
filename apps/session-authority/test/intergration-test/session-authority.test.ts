@@ -1,8 +1,9 @@
-import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionRecord } from '../../src/types';
 import {
 	createSession,
+	createSignedHeaders,
 	debugSession,
 	del,
 	deleteAccount,
@@ -598,6 +599,45 @@ describe('session-authority integration', () => {
 		it('returns 405 for POST', async () => {
 			const response = await post('/ops/accounts', {}, { clientId: 'ops-tool' });
 			await expectError(response, 405, 'method_not_allowed');
+		});
+
+		it('accepts the same signature regardless of query param order', async () => {
+			await registerAccount({ provider: 'yahoo', provider_user_id: 'query-order-1' });
+
+			const headers = await createSignedHeaders({
+				method: 'GET',
+				pathname: '/ops/accounts',
+				search: '?state=active&provider=yahoo',
+				rawBody: '',
+				clientId: 'ops-tool',
+			});
+
+			// Wire order differs from the order used to compute the signature above;
+			// canonicalization must make both resolve to the same signed request.
+			const response = await SELF.fetch('https://example.com/ops/accounts?provider=yahoo&state=active', {
+				method: 'GET',
+				headers,
+			});
+			expect(response.status).toBe(200);
+		});
+
+		it('rejects a request whose query string was tampered with after signing', async () => {
+			await registerAccount({ provider: 'yahoo', provider_user_id: 'query-tamper-1' });
+
+			const headers = await createSignedHeaders({
+				method: 'GET',
+				pathname: '/ops/accounts',
+				search: '?n=1',
+				rawBody: '',
+				clientId: 'ops-tool',
+			});
+
+			// Signature was computed for n=1; widening it to n=200 must invalidate it.
+			const response = await SELF.fetch('https://example.com/ops/accounts?n=200', {
+				method: 'GET',
+				headers,
+			});
+			await expectError(response, 401, 'auth_invalid_signature');
 		});
 	});
 

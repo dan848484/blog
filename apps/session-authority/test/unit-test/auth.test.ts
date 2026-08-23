@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError } from '../../src/errors';
-import { validateAllowedRoute, type AuthClientConfig } from '../../src/auth';
+import { canonicalizeQuery, validateAllowedRoute, type AuthClientConfig } from '../../src/auth';
 
 const makeConfig = (allowedRoutes: string[]): AuthClientConfig => ({
 	clientId: 'test-client',
@@ -123,5 +123,37 @@ describe('validateAllowedRoute', () => {
 			expect(result).toBeInstanceOf(ForbiddenError);
 			expect(result?.errorType).toBe('auth_client_not_allowed');
 		});
+	});
+});
+
+describe('canonicalizeQuery', () => {
+	it('returns an empty string for no query params', () => {
+		expect(canonicalizeQuery('')).toBe('');
+	});
+
+	it('produces the same canonical string regardless of param order', () => {
+		const a = canonicalizeQuery('?state=active&q=dan&n=1');
+		const b = canonicalizeQuery('?n=1&state=active&q=dan');
+		expect(a).toBe(b);
+	});
+
+	it('sorts params by key', () => {
+		expect(canonicalizeQuery('?b=2&a=1')).toBe('a=1&b=2');
+	});
+
+	it('produces a different canonical string when a value changes', () => {
+		const original = canonicalizeQuery('?n=1');
+		const tampered = canonicalizeQuery('?n=200');
+		expect(original).not.toBe(tampered);
+	});
+
+	it('produces a different canonical string when a param is added', () => {
+		const original = canonicalizeQuery('?state=active');
+		const tampered = canonicalizeQuery('?state=active&q=dan');
+		expect(original).not.toBe(tampered);
+	});
+
+	it('percent-encodes keys and values consistently', () => {
+		expect(canonicalizeQuery('?q=hello world')).toBe('q=hello%20world');
 	});
 });

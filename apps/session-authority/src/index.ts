@@ -114,7 +114,7 @@ export default {
 				throw methodError;
 			}
 
-			const authContext = await authenticateAndAuthorize(request, env, url.pathname);
+			const authContext = await authenticateAndAuthorize(request, env, url.pathname, url.search);
 			return await route.handler(request, env, authContext.rawBody, route.params ?? {});
 		} catch (error) {
 			console.error(error);

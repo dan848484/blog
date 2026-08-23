@@ -20,15 +20,30 @@ import { TEST_AUTH_CLIENT_CONFIGS, type TestClientId } from './test-auth-config'
 
 const textEncoder = new TextEncoder();
 
-const createSignedHeaders = async ({
+// Mirrors apps/session-authority/src/auth.ts#canonicalizeQuery.
+const canonicalizeQuery = (search: string) => {
+	const params = new URLSearchParams(search);
+	const entries = Array.from(params.entries()).sort(([aKey, aValue], [bKey, bValue]) => {
+		if (aKey !== bKey) {
+			return aKey < bKey ? -1 : 1;
+		}
+		return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+	});
+
+	return entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+};
+
+export const createSignedHeaders = async ({
 	method,
 	pathname,
+	search = '',
 	rawBody,
 	clientId = 'next-web',
 	timestamp = Math.floor(Date.now() / 1000).toString(),
 }: {
 	method: string;
 	pathname: string;
+	search?: string;
 	rawBody: string;
 	clientId?: TestClientId;
 	timestamp?: string;
@@ -37,7 +52,8 @@ const createSignedHeaders = async ({
 	const key = await crypto.subtle.importKey('raw', textEncoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
 		'sign',
 	]);
-	const canonicalRequest = [method.toUpperCase(), pathname, timestamp, rawBody].join('\n');
+	const canonicalQuery = canonicalizeQuery(search);
+	const canonicalRequest = [method.toUpperCase(), pathname, canonicalQuery, timestamp, rawBody].join('\n');
 	const signatureBuffer = await crypto.subtle.sign('HMAC', key, textEncoder.encode(canonicalRequest));
 	const signature = Array.from(new Uint8Array(signatureBuffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -59,15 +75,17 @@ export const post = async <T>(
 	}
 ) => {
 	const rawBody = JSON.stringify(body);
+	const url = new URL(`https://example.com${pathname}`);
 	const headers = await createSignedHeaders({
 		method: 'POST',
-		pathname,
+		pathname: url.pathname,
+		search: url.search,
 		rawBody,
 		clientId: options?.clientId,
 		timestamp: options?.timestamp,
 	});
 
-	return SELF.fetch(`https://example.com${pathname}`, {
+	return SELF.fetch(url.toString(), {
 		method: 'POST',
 		headers: {
 			...headers,
@@ -81,16 +99,17 @@ export const get = async (
 	pathname: string,
 	options?: { clientId?: TestClientId; overrideHeaders?: Record<string, string>; timestamp?: string }
 ) => {
-	const signedPathname = new URL(`https://example.com${pathname}`).pathname;
+	const url = new URL(`https://example.com${pathname}`);
 	const headers = await createSignedHeaders({
 		method: 'GET',
-		pathname: signedPathname,
+		pathname: url.pathname,
+		search: url.search,
 		rawBody: '',
 		clientId: options?.clientId,
 		timestamp: options?.timestamp,
 	});
 
-	return SELF.fetch(`https://example.com${pathname}`, {
+	return SELF.fetch(url.toString(), {
 		method: 'GET',
 		headers: {
 			...headers,
@@ -109,15 +128,17 @@ export const put = async <T>(
 	}
 ) => {
 	const rawBody = JSON.stringify(body);
+	const url = new URL(`https://example.com${pathname}`);
 	const headers = await createSignedHeaders({
 		method: 'PUT',
-		pathname,
+		pathname: url.pathname,
+		search: url.search,
 		rawBody,
 		clientId: options?.clientId,
 		timestamp: options?.timestamp,
 	});
 
-	return SELF.fetch(`https://example.com${pathname}`, {
+	return SELF.fetch(url.toString(), {
 		method: 'PUT',
 		headers: {
 			...headers,
@@ -135,16 +156,17 @@ export const del = async (
 		overrideHeaders?: Record<string, string>;
 	}
 ) => {
-	const signedPathname = new URL(`https://example.com${pathname}`).pathname;
+	const url = new URL(`https://example.com${pathname}`);
 	const headers = await createSignedHeaders({
 		method: 'DELETE',
-		pathname: signedPathname,
+		pathname: url.pathname,
+		search: url.search,
 		rawBody: '',
 		clientId: options?.clientId,
 		timestamp: options?.timestamp,
 	});
 
-	return SELF.fetch(`https://example.com${pathname}`, {
+	return SELF.fetch(url.toString(), {
 		method: 'DELETE',
 		headers: {
 			...headers,

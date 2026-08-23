@@ -75,11 +75,28 @@ const signCanonicalRequest = async (secret: string, canonicalRequest: string) =>
   return bufferToHex(signature);
 };
 
+// Sort query params by key (then value) so the caller can send them in any order
+// while client and server still compute the same canonical string to sign.
+// Must stay identical to apps/session-authority/src/auth.ts#canonicalizeQuery.
+const canonicalizeQuery = (search: string) => {
+  const params = new URLSearchParams(search);
+  const entries = Array.from(params.entries()).sort(([aKey, aValue], [bKey, bValue]) => {
+    if (aKey !== bKey) {
+      return aKey < bKey ? -1 : 1;
+    }
+    return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+  });
+
+  return entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
+};
+
 const requestSessionAuthority = async <T>(method: string, pathname: string, body?: unknown) => {
   const config = getSessionAuthorityConfig();
   const rawBody = body === undefined ? "" : JSON.stringify(body);
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const canonicalRequest = [method.toUpperCase(), pathname, timestamp, rawBody].join("\n");
+  const requestUrl = new URL(pathname, `${config.origin}/`);
+  const canonicalQuery = canonicalizeQuery(requestUrl.search);
+  const canonicalRequest = [method.toUpperCase(), requestUrl.pathname, canonicalQuery, timestamp, rawBody].join("\n");
   const signature = await signCanonicalRequest(config.clientSecret, canonicalRequest);
 
   const headers: Record<string, string> = {
@@ -92,7 +109,7 @@ const requestSessionAuthority = async <T>(method: string, pathname: string, body
     headers["content-type"] = "application/json";
   }
 
-  const response = await fetch(`${config.origin}${pathname}`, {
+  const response = await fetch(requestUrl.toString(), {
     method,
     headers,
     body: body === undefined ? undefined : rawBody,
