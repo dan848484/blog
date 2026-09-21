@@ -2,7 +2,7 @@ export const TEST_AUTH_CLIENT_CONFIGS = {
 	'next-web': {
 		clientId: 'next-web',
 		secret: 'test-next-web-secret',
-		allowedRoutes: ['/session/create', '/session/validate', '/session/logout'],
+		allowedRoutes: ['/session/create', '/session/validate', '/session/logout', '/accounts', '/accounts/*'],
 	},
 	'ops-tool': {
 		clientId: 'ops-tool',

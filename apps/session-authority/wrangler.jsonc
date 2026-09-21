@@ -17,4 +17,32 @@
 			"new_sqlite_classes": ["SessionsDO"],
 		},
 	],
+	"d1_databases": [
+		{
+			"binding": "ACCOUNTS_DB",
+			"database_name": "accounts-dev-db",
+			"database_id": "13e990bb-368c-43f1-a40b-74a34d80ae56",
+		},
+	],
+	"env": {
+		"stg": {
+			"d1_databases": [
+				{
+					"binding": "ACCOUNTS_DB",
+					"database_name": "accounts-stg-db",
+					// Replace this after creating the staging accounts database.
+					"database_id": "00000000-0000-0000-0000-000000000000",
+				},
+			],
+		},
+		"prod": {
+			"d1_databases": [
+				{
+					"binding": "ACCOUNTS_DB",
+					"database_name": "accounts-prod-db",
+					"database_id": "b9581771-1dc9-4da5-8deb-281cb49fed99",
+				},
+			],
+		},
+	},
 }

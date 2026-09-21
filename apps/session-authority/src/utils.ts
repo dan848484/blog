@@ -5,12 +5,16 @@ export const SESSION_STORAGE_KEY = 'session';
 
 export const nowSec = () => Math.floor(Date.now() / 1000);
 
-export const validatePostMethod = (request: Request) => {
-	if (request.method !== 'POST') {
-		return new MethodNotAllowedError('Only POST is supported', 'method_not_allowed');
+export const validateMethod = (request: Request, expectedMethod: string) => {
+	if (request.method !== expectedMethod) {
+		return new MethodNotAllowedError(`Only ${expectedMethod} is supported`, 'method_not_allowed');
 	}
 
 	return null;
+};
+
+export const validatePostMethod = (request: Request) => {
+	return validateMethod(request, 'POST');
 };
 
 export const parseJson = async <T>(request: Request): Promise<T> => {

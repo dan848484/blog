@@ -1,5 +1,21 @@
 {
   "name": "blog",
   "private": true,
-  "packageManager": "pnpm@10.23.0"
+  "scripts": {
+    "db:accounts:create": "pnpm exec wrangler --config db/wrangler.jsonc d1 create accounts-dev-db",
+    "db:accounts:create:stg": "pnpm exec wrangler --config db/wrangler.jsonc d1 create accounts-stg-db",
+    "db:accounts:create:prod": "pnpm exec wrangler --config db/wrangler.jsonc d1 create accounts-prod-db",
+    "db:accounts:migrations:list:local": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list accounts-dev-db --local",
+    "db:accounts:migrations:apply:local": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply accounts-dev-db --local",
+    "db:accounts:migrations:list:remote": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list accounts-dev-db --remote",
+    "db:accounts:migrations:apply:remote": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply accounts-dev-db --remote",
+    "db:accounts:migrations:list:remote:stg": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list ACCOUNTS_DB --remote --env stg",
+    "db:accounts:migrations:apply:remote:stg": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply ACCOUNTS_DB --remote --env stg",
+    "db:accounts:migrations:list:remote:prod": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list ACCOUNTS_DB --remote --env prod",
+    "db:accounts:migrations:apply:remote:prod": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply ACCOUNTS_DB --remote --env prod"
+  },
+  "packageManager": "pnpm@10.23.0",
+  "devDependencies": {
+    "wrangler": "^4.51.0"
+  }
 }

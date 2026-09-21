@@ -7,7 +7,7 @@ const TIMESTAMP_HEADER = 'x-timestamp';
 const SIGNATURE_HEADER = 'x-signature';
 const TIMESTAMP_TOLERANCE_SEC = 60 * 5;
 
-type AuthClientConfig = {
+export type AuthClientConfig = {
 	clientId: string;
 	secret: string;
 	allowedRoutes: string[];
@@ -73,8 +73,22 @@ const getAuthClientConfig = (env: Env, clientId: string) => {
 	return clientConfig;
 };
 
-const createCanonicalRequest = (method: string, pathname: string, timestamp: string, rawBody: string) => {
-	return [method.toUpperCase(), pathname, timestamp, rawBody].join('\n');
+// Sort query params by key (then value) so the caller can send them in any order
+// while client and server still compute the same canonical string to sign.
+export const canonicalizeQuery = (search: string) => {
+	const params = new URLSearchParams(search);
+	const entries = Array.from(params.entries()).sort(([aKey, aValue], [bKey, bValue]) => {
+		if (aKey !== bKey) {
+			return aKey < bKey ? -1 : 1;
+		}
+		return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+	});
+
+	return entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+};
+
+const createCanonicalRequest = (method: string, pathname: string, canonicalQuery: string, timestamp: string, rawBody: string) => {
+	return [method.toUpperCase(), pathname, canonicalQuery, timestamp, rawBody].join('\n');
 };
 
 const parseTimestamp = (timestamp: string) => {
@@ -108,29 +122,50 @@ const bufferToHex = (buffer: ArrayBuffer) => {
 	return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
-// Compare signatures without early exit so timing differences don't leak partial-match information.
-const constantTimeEqual = (left: string, right: string) => {
-	if (left.length !== right.length) {
+const verifySignature = async (signature: string, secret: string, canonicalRequest: string): Promise<boolean> => {
+	const expectedSignature = await signCanonicalRequest(secret, canonicalRequest);
+	if (signature.length !== expectedSignature.length) {
 		return false;
 	}
 
+	// Compare every character without early exit to avoid revealing where signatures differ.
 	let mismatch = 0;
-	for (let i = 0; i < left.length; i += 1) {
-		mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+	for (let i = 0; i < signature.length; i += 1) {
+		mismatch |= signature.charCodeAt(i) ^ expectedSignature.charCodeAt(i);
 	}
 
 	return mismatch === 0;
 };
 
-const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
-	if (!clientConfig.allowedRoutes.includes(pathname)) {
-		return new ForbiddenError('Client is not allowed to access this route', 'auth_client_not_allowed');
+const escapeRegex = (s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+
+const routeToRegex = (route: string): RegExp => {
+	if (route.endsWith('/*')) {
+		const baseRoute = escapeRegex(route.slice(0, -2));
+		return new RegExp(`^${baseRoute}(?:\\/.*)?$`);
+	}
+
+	const parts = route
+		.split('/')
+		.filter((s) => s.length > 0)
+		.map((s) => (s.startsWith(':') ? '[^/]+' : escapeRegex(s)));
+	return new RegExp(`^\\/${parts.join('\\/')}$`);
+};
+
+export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
+	const isAllowed = clientConfig.allowedRoutes.some((route) => routeToRegex(route).test(pathname));
+
+	if (!isAllowed) {
+		return new ForbiddenError(
+			`Client is not allowed to access this route. ${pathname}(${clientConfig.clientId})`,
+			'auth_client_not_allowed',
+		);
 	}
 
 	return null;
 };
 
-export const authenticateAndAuthorize = async (request: Request, env: Env, pathname: string): Promise<AuthContext> => {
+export const authenticateAndAuthorize = async (request: Request, env: Env, pathname: string, search: string): Promise<AuthContext> => {
 	const clientId = request.headers.get(CLIENT_ID_HEADER);
 	const timestamp = request.headers.get(TIMESTAMP_HEADER);
 	const signature = request.headers.get(SIGNATURE_HEADER);
@@ -152,9 +187,10 @@ export const authenticateAndAuthorize = async (request: Request, env: Env, pathn
 	}
 
 	const rawBody = await request.text();
-	const canonicalRequest = createCanonicalRequest(request.method, pathname, timestamp, rawBody);
-	const expectedSignature = await signCanonicalRequest(clientConfig.secret, canonicalRequest);
-	if (!constantTimeEqual(signature, expectedSignature)) {
+	const canonicalQuery = canonicalizeQuery(search);
+	const canonicalRequest = createCanonicalRequest(request.method, pathname, canonicalQuery, timestamp, rawBody);
+	const isValid = await verifySignature(signature, clientConfig.secret, canonicalRequest);
+	if (!isValid) {
 		throw new UnauthorizedError('Invalid signature', 'auth_invalid_signature');
 	}
 

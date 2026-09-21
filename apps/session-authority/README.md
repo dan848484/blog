@@ -35,7 +35,7 @@ Configure these plain-text vars on the production Worker:
 - `SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID`
 - `SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES`
 - `SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID`
-- `SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES`
+- `SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES` — should be `/session/debug` only. Account listing/hard-delete no longer live behind an HTTP endpoint; they run from `blog-ops-tool` directly against D1.
 
 Configure these secrets on the production Worker:
 
