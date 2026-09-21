@@ -36,6 +36,15 @@
 			],
 		},
 		"prod": {
+			"name": "session-authority",
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "SESSIONS",
+						"class_name": "SessionsDO",
+					},
+				],
+			},
 			"d1_databases": [
 				{
 					"binding": "ACCOUNTS_DB",
