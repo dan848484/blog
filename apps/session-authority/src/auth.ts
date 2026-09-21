@@ -122,15 +122,16 @@ const bufferToHex = (buffer: ArrayBuffer) => {
 	return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
-// Compare signatures without early exit so timing differences don't leak partial-match information.
-const constantTimeEqual = (left: string, right: string) => {
-	if (left.length !== right.length) {
+const verifySignature = async (signature: string, secret: string, canonicalRequest: string): Promise<boolean> => {
+	const expectedSignature = await signCanonicalRequest(secret, canonicalRequest);
+	if (signature.length !== expectedSignature.length) {
 		return false;
 	}
 
+	// Compare every character without early exit to avoid revealing where signatures differ.
 	let mismatch = 0;
-	for (let i = 0; i < left.length; i += 1) {
-		mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+	for (let i = 0; i < signature.length; i += 1) {
+		mismatch |= signature.charCodeAt(i) ^ expectedSignature.charCodeAt(i);
 	}
 
 	return mismatch === 0;
@@ -188,8 +189,8 @@ export const authenticateAndAuthorize = async (request: Request, env: Env, pathn
 	const rawBody = await request.text();
 	const canonicalQuery = canonicalizeQuery(search);
 	const canonicalRequest = createCanonicalRequest(request.method, pathname, canonicalQuery, timestamp, rawBody);
-	const expectedSignature = await signCanonicalRequest(clientConfig.secret, canonicalRequest);
-	if (!constantTimeEqual(signature, expectedSignature)) {
+	const isValid = await verifySignature(signature, clientConfig.secret, canonicalRequest);
+	if (!isValid) {
 		throw new UnauthorizedError('Invalid signature', 'auth_invalid_signature');
 	}
 
