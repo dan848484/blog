@@ -1,6 +1,7 @@
 import { encodeBase64Url as base64UrlEncode } from "app/api/utils";
 import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
+import { logPkceDiagnostics } from "../pkce-diagnostics";
 
 const yahooDiscoveryUrl =
   process.env.YAHOO_DISCOVERY_URL ?? "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration";
@@ -51,6 +52,7 @@ export async function GET() {
   const nonce = base64UrlEncode(randomBytes(32));
   const codeVerifier = base64UrlEncode(randomBytes(32));
   const codeChallenge = createCodeChallenge(codeVerifier);
+  logPkceDiagnostics("login", codeVerifier);
 
   const params = new URLSearchParams({
     response_type: "code",
