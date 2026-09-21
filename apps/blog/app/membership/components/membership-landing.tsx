@@ -62,12 +62,12 @@ export function MembershipLanding() {
             Sign in to get ready for upcoming member features designed for readers who want a little more from the blog.
           </p>
           <div className="mt-7 flex flex-col items-center gap-3">
-            <Link
+            <a
               className="membership-login-button inline-flex min-h-12 w-full max-w-xs items-center justify-center rounded-full bg-[#638DFF] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/30 transition"
               href="/api/auth/login"
             >
               Login with Yahoo! JAPAN ID
-            </Link>
+            </a>
             <Link
               className="text-sm font-medium text-neutral-500 transition hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
               href="/blog"
