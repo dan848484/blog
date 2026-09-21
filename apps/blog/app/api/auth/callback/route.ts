@@ -87,6 +87,12 @@ async function exchangeCode({
     }
   }
 
+  console.info("[Yahoo OAuth token request]", {
+    tokenEndpoint,
+    body: body.toString(),
+    clientAuthentication: yahooClientSecret ? "basic" : "none",
+  });
+
   const res = await fetch(tokenEndpoint, {
     method: "POST",
     headers,

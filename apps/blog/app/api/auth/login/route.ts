@@ -3,6 +3,8 @@ import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { logPkceDiagnostics } from "../pkce-diagnostics";
 
+export const dynamic = "force-dynamic";
+
 const yahooDiscoveryUrl =
   process.env.YAHOO_DISCOVERY_URL ?? "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration";
 const yahooClientId = process.env.YAHOO_CLIENT_ID;
@@ -65,7 +67,10 @@ export async function GET() {
     code_challenge_method: "S256",
   });
 
-  const response = NextResponse.redirect(`${authorizationEndpoint}?${params.toString()}`, 302);
+  const authorizationUrl = `${authorizationEndpoint}?${params.toString()}`;
+  console.info("[Yahoo OAuth authorization request]", { authorizationUrl });
+  const response = NextResponse.redirect(authorizationUrl, 302);
+  response.headers.set("Cache-Control", "no-store");
 
   const cookieOptions = {
     httpOnly: true,
