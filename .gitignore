@@ -19,6 +19,7 @@
 .vercel
 
 **/.next/
+*.tsbuildinfo
 
 **/.wrangler/
 repomix-output.xml
