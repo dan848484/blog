@@ -227,7 +227,8 @@ describe('session-authority integration', () => {
 		});
 
 		it('returns 401 after expiry alarm deletes the session', async () => {
-			const { sessionId } = await createSession({ ttlSec: 1 });
+			// Keep the alarm in the future so it cannot fire before the test triggers it.
+			const { sessionId } = await createSession({ ttlSec: 3600 });
 			const stub = getSessionStub(sessionId);
 			await runInDurableObject(stub, async (_, state) => {
 				const session = await state.storage.get<SessionRecord>('session');
