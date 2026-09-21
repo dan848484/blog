@@ -2,7 +2,7 @@ import { decodeBase64Url } from "app/api/utils";
 import { providerIdYahoo } from "app/constant";
 import { sessionCookieName } from "app/lib/auth-session";
 import { createAccount, createSession, getAccountByIdentity, getSessionTtlSec } from "app/lib/session-authority";
-import { createPublicKey, createVerify } from "crypto";
+import { createHash, createPublicKey, createVerify } from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { logPkceDiagnostics } from "../pkce-diagnostics";
@@ -174,7 +174,11 @@ export async function GET(request: Request) {
   const storedState = cookieStore.get("yahoo_oauth_state")?.value;
   const storedNonce = cookieStore.get("yahoo_oauth_nonce")?.value;
   const codeVerifier = cookieStore.get("yahoo_oauth_code_verifier")?.value;
-  logPkceDiagnostics("callback", codeVerifier);
+  // Recompute locally for comparison; Yahoo does not return the challenge in the callback.
+  const recomputedCodeChallenge = codeVerifier
+    ? createHash("sha256").update(codeVerifier).digest("base64url")
+    : undefined;
+  logPkceDiagnostics("callback", codeVerifier, recomputedCodeChallenge);
 
   if (!storedState || state !== storedState) {
     return NextResponse.json({ error: "Invalid state" }, { status: 400 });
