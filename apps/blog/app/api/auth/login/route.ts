@@ -1,7 +1,6 @@
 import { encodeBase64Url as base64UrlEncode } from "app/api/utils";
 import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
-import { logPkceDiagnostics } from "../pkce-diagnostics";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +53,6 @@ export async function GET() {
   const nonce = base64UrlEncode(randomBytes(32));
   const codeVerifier = base64UrlEncode(randomBytes(32));
   const codeChallenge = createCodeChallenge(codeVerifier);
-  logPkceDiagnostics("login", codeVerifier, codeChallenge);
 
   const params = new URLSearchParams({
     response_type: "code",
@@ -68,7 +66,6 @@ export async function GET() {
   });
 
   const authorizationUrl = `${authorizationEndpoint}?${params.toString()}`;
-  console.info("[Yahoo OAuth authorization request]", { authorizationUrl });
   const response = NextResponse.redirect(authorizationUrl, 302);
   response.headers.set("Cache-Control", "no-store");
 
