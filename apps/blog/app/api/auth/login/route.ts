@@ -52,7 +52,7 @@ export async function GET() {
   const nonce = base64UrlEncode(randomBytes(32));
   const codeVerifier = base64UrlEncode(randomBytes(32));
   const codeChallenge = createCodeChallenge(codeVerifier);
-  logPkceDiagnostics("login", codeVerifier);
+  logPkceDiagnostics("login", codeVerifier, codeChallenge);
 
   const params = new URLSearchParams({
     response_type: "code",
