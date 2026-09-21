@@ -5,6 +5,7 @@ import { createAccount, createSession, getAccountByIdentity, getSessionTtlSec } 
 import { createPublicKey, createVerify } from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { logPkceDiagnostics } from "../pkce-diagnostics";
 
 type YahooDiscovery = {
   authorization_endpoint?: string;
@@ -173,6 +174,7 @@ export async function GET(request: Request) {
   const storedState = cookieStore.get("yahoo_oauth_state")?.value;
   const storedNonce = cookieStore.get("yahoo_oauth_nonce")?.value;
   const codeVerifier = cookieStore.get("yahoo_oauth_code_verifier")?.value;
+  logPkceDiagnostics("callback", codeVerifier);
 
   if (!storedState || state !== storedState) {
     return NextResponse.json({ error: "Invalid state" }, { status: 400 });
