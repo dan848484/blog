@@ -38,6 +38,7 @@ export const createSignedHeaders = async ({
 	rawBody,
 	clientId = 'next-web',
 	timestamp = Math.floor(Date.now() / 1000).toString(),
+	nonce = crypto.randomUUID(),
 }: {
 	method: string;
 	pathname: string;
@@ -45,13 +46,14 @@ export const createSignedHeaders = async ({
 	rawBody: string;
 	clientId?: TestClientId;
 	timestamp?: string;
+	nonce?: string;
 }) => {
 	const secret = TEST_AUTH_CLIENT_CONFIGS[clientId].secret;
 	const key = await crypto.subtle.importKey('raw', textEncoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
 		'sign',
 	]);
 	const canonicalQuery = canonicalizeQuery(search);
-	const canonicalRequest = [method.toUpperCase(), pathname, canonicalQuery, timestamp, rawBody].join('\n');
+	const canonicalRequest = [method.toUpperCase(), pathname, canonicalQuery, timestamp, nonce, rawBody].join('\n');
 	const signatureBuffer = await crypto.subtle.sign('HMAC', key, textEncoder.encode(canonicalRequest));
 	const signature = Array.from(new Uint8Array(signatureBuffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -60,6 +62,7 @@ export const createSignedHeaders = async ({
 		'x-client-id': clientId,
 		'x-timestamp': timestamp,
 		'x-signature': signature,
+		'x-nonce': nonce,
 	};
 };
 

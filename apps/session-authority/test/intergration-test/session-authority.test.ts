@@ -93,6 +93,98 @@ describe('session-authority integration', () => {
 		});
 	});
 
+	describe('replay protection', () => {
+		const sendSignedValidate = async (sessionId: string, headers: Record<string, string>) => {
+			return SELF.fetch('https://example.com/session/validate', {
+				method: 'POST',
+				headers,
+				body: JSON.stringify({ session_id: sessionId }),
+			});
+		};
+
+		const signValidate = async (sessionId: string, nonce?: string) => {
+			return createSignedHeaders({
+				method: 'POST',
+				pathname: '/session/validate',
+				rawBody: JSON.stringify({ session_id: sessionId }),
+				nonce,
+			});
+		};
+
+		it('rejects a replay of an identical signed request', async () => {
+			const { sessionId } = await createSession();
+			const headers = await signValidate(sessionId);
+
+			const first = await sendSignedValidate(sessionId, headers);
+			expect(first.status).toBe(200);
+
+			const replay = await sendSignedValidate(sessionId, headers);
+			await expectError(replay, 401, 'auth_replayed_request');
+		});
+
+		it('accepts identical requests in the same second when each has its own nonce', async () => {
+			const { sessionId } = await createSession();
+			const timestamp = Math.floor(Date.now() / 1000).toString();
+			const rawBody = JSON.stringify({ session_id: sessionId });
+
+			const responses = await Promise.all(
+				[0, 1, 2].map(async () => {
+					const headers = await createSignedHeaders({ method: 'POST', pathname: '/session/validate', rawBody, timestamp });
+					return sendSignedValidate(sessionId, headers);
+				}),
+			);
+			expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+		});
+
+		it('returns 401 when the nonce header is missing', async () => {
+			const { sessionId } = await createSession();
+			const headers = await signValidate(sessionId);
+			const response = await sendSignedValidate(sessionId, { ...headers, 'x-nonce': '' });
+			await expectError(response, 401, 'auth_headers_missing');
+		});
+
+		it('returns 401 when the nonce has an invalid format', async () => {
+			const { sessionId } = await createSession();
+			const headers = await signValidate(sessionId, 'short');
+			const response = await sendSignedValidate(sessionId, headers);
+			await expectError(response, 401, 'auth_invalid_nonce');
+		});
+
+		it('returns 401 when the nonce is changed after signing', async () => {
+			const { sessionId } = await createSession();
+			const headers = await signValidate(sessionId);
+			const response = await sendSignedValidate(sessionId, { ...headers, 'x-nonce': crypto.randomUUID() });
+			await expectError(response, 401, 'auth_invalid_signature');
+		});
+
+		it('does not consume a nonce when the signature is invalid', async () => {
+			const { sessionId } = await createSession();
+			const headers = await signValidate(sessionId);
+
+			const forged = await sendSignedValidate(sessionId, { ...headers, 'x-signature': '00' });
+			await expectError(forged, 401, 'auth_invalid_signature');
+
+			const legitimate = await sendSignedValidate(sessionId, headers);
+			expect(legitimate.status).toBe(200);
+		});
+
+		it('forgets a used nonce once its alarm runs', async () => {
+			const { sessionId } = await createSession();
+			const nonce = crypto.randomUUID();
+			const headers = await signValidate(sessionId, nonce);
+
+			const first = await sendSignedValidate(sessionId, headers);
+			expect(first.status).toBe(200);
+
+			const stub = env.REPLAY_GUARD.get(env.REPLAY_GUARD.idFromName(`next-web:${nonce}`));
+			const ran = await runDurableObjectAlarm(stub);
+			expect(ran).toBe(true);
+
+			const stored = await runInDurableObject(stub, async (_instance, state) => state.storage.list());
+			expect(stored.size).toBe(0);
+		});
+	});
+
 	describe('POST /session/create', () => {
 		it('creates a session and returns sessionId and exp', async () => {
 			const payload = await createSession();

@@ -1,3 +1,4 @@
+import type { ReplayGuardDO } from './replay-guard-do';
 import type { SessionsDO } from './sessions-do';
 
 export interface SessionRecord {
@@ -64,6 +65,8 @@ export type ErrorType =
 	| 'auth_headers_missing'
 	| 'auth_invalid_timestamp'
 	| 'auth_invalid_signature'
+	| 'auth_invalid_nonce'
+	| 'auth_replayed_request'
 	| 'auth_unknown_client'
 	| 'auth_client_not_allowed'
 	| 'auth_config_missing'
@@ -102,6 +105,7 @@ export type DeleteAccountResponse = ApiResponse<Record<string, never>>;
 export interface Env {
 	ACCOUNTS_DB: D1Database;
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
+	REPLAY_GUARD: DurableObjectNamespace<ReplayGuardDO>;
 	SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID: string;
 	SESSION_AUTH_CONFIG_NEXT_WEB_SECRET: string;
 	SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES: string;

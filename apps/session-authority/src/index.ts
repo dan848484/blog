@@ -11,6 +11,7 @@ import { createSessionHandler, debugSessionHandler, logoutSessionHandler, valida
 import type { Env, RouteDefinition } from './types';
 import { validateMethod } from './utils';
 
+export { ReplayGuardDO } from './replay-guard-do';
 export { SessionsDO } from './sessions-do';
 
 const decodePathSegment = (segment: string) => decodeURIComponent(segment);

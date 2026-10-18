@@ -9,12 +9,20 @@
 				"name": "SESSIONS",
 				"class_name": "SessionsDO",
 			},
+			{
+				"name": "REPLAY_GUARD",
+				"class_name": "ReplayGuardDO",
+			},
 		],
 	},
 	"migrations": [
 		{
 			"tag": "v2",
 			"new_sqlite_classes": ["SessionsDO"],
+		},
+		{
+			"tag": "v3",
+			"new_sqlite_classes": ["ReplayGuardDO"],
 		},
 	],
 	"d1_databases": [
@@ -42,6 +50,10 @@
 					{
 						"name": "SESSIONS",
 						"class_name": "SessionsDO",
+					},
+					{
+						"name": "REPLAY_GUARD",
+						"class_name": "ReplayGuardDO",
 					},
 				],
 			},
