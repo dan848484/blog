@@ -29,6 +29,7 @@ type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
 const clientIdHeader = "x-client-id";
 const timestampHeader = "x-timestamp";
 const signatureHeader = "x-signature";
+const nonceHeader = "x-nonce";
 const textEncoder = new TextEncoder();
 
 export class SessionAuthorityError extends Error {
@@ -94,15 +95,18 @@ const requestSessionAuthority = async <T>(method: string, pathname: string, body
   const config = getSessionAuthorityConfig();
   const rawBody = body === undefined ? "" : JSON.stringify(body);
   const timestamp = Math.floor(Date.now() / 1000).toString();
+  // session-authority accepts each nonce once, so every request (including retries) needs a fresh one.
+  const nonce = crypto.randomUUID();
   const requestUrl = new URL(pathname, `${config.origin}/`);
   const canonicalQuery = canonicalizeQuery(requestUrl.search);
-  const canonicalRequest = [method.toUpperCase(), requestUrl.pathname, canonicalQuery, timestamp, rawBody].join("\n");
+  const canonicalRequest = [method.toUpperCase(), requestUrl.pathname, canonicalQuery, timestamp, nonce, rawBody].join("\n");
   const signature = await signCanonicalRequest(config.clientSecret, canonicalRequest);
 
   const headers: Record<string, string> = {
     [clientIdHeader]: config.clientId,
     [timestampHeader]: timestamp,
     [signatureHeader]: signature,
+    [nonceHeader]: nonce,
   };
 
   if (body !== undefined) {

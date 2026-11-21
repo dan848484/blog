@@ -1,11 +1,17 @@
-import { ForbiddenError, UnauthorizedError } from './errors';
+import { ForbiddenError, HttpError, UnauthorizedError } from './errors';
 import type { Env } from './types';
-import { nowSec } from './utils';
+import { getReplayGuardStub, nowSec } from './utils';
 
 const CLIENT_ID_HEADER = 'x-client-id';
 const TIMESTAMP_HEADER = 'x-timestamp';
 const SIGNATURE_HEADER = 'x-signature';
+const NONCE_HEADER = 'x-nonce';
 const TIMESTAMP_TOLERANCE_SEC = 60 * 5;
+// Small buffer added on top of the timestamp tolerance window when deciding how long
+// to remember a used nonce, to absorb clock skew between the check and the DO write.
+const REPLAY_GUARD_BUFFER_SEC = 10;
+// Clients send a random UUID; this accepts any URL-safe token long enough to be unguessable.
+const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 
 export type AuthClientConfig = {
 	clientId: string;
@@ -87,8 +93,15 @@ export const canonicalizeQuery = (search: string) => {
 	return entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
 };
 
-const createCanonicalRequest = (method: string, pathname: string, canonicalQuery: string, timestamp: string, rawBody: string) => {
-	return [method.toUpperCase(), pathname, canonicalQuery, timestamp, rawBody].join('\n');
+const createCanonicalRequest = (
+	method: string,
+	pathname: string,
+	canonicalQuery: string,
+	timestamp: string,
+	nonce: string,
+	rawBody: string,
+) => {
+	return [method.toUpperCase(), pathname, canonicalQuery, timestamp, nonce, rawBody].join('\n');
 };
 
 const parseTimestamp = (timestamp: string) => {
@@ -152,6 +165,35 @@ const routeToRegex = (route: string): RegExp => {
 	return new RegExp(`^\\/${parts.join('\\/')}$`);
 };
 
+const validateNonce = (nonce: string) => {
+	if (!NONCE_PATTERN.test(nonce)) {
+		return new UnauthorizedError('Invalid nonce', 'auth_invalid_nonce');
+	}
+
+	return null;
+};
+
+// The nonce is part of the signed request, so "clientId:nonce" identifies one request the
+// client actually signed. Claiming it in a dedicated Durable Object means a captured,
+// validly-signed request can be used exactly once, even within the timestamp tolerance window.
+const claimNonceOrThrow = async (env: Env, clientId: string, nonce: string, timestampSec: number) => {
+	const stub = getReplayGuardStub(`${clientId}:${nonce}`, env);
+	const expMs = (timestampSec + TIMESTAMP_TOLERANCE_SEC + REPLAY_GUARD_BUFFER_SEC) * 1000;
+
+	const response = await stub.fetch('https://replay-guard/claim', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ expMs }),
+	});
+
+	if (response.status === 409) {
+		throw new UnauthorizedError('Request already used', 'auth_replayed_request');
+	}
+	if (!response.ok) {
+		throw new HttpError(500, 'Failed to claim nonce', 'internal_server_error');
+	}
+};
+
 export const validateAllowedRoute = (pathname: string, clientConfig: AuthClientConfig) => {
 	const isAllowed = clientConfig.allowedRoutes.some((route) => routeToRegex(route).test(pathname));
 
@@ -169,9 +211,15 @@ export const authenticateAndAuthorize = async (request: Request, env: Env, pathn
 	const clientId = request.headers.get(CLIENT_ID_HEADER);
 	const timestamp = request.headers.get(TIMESTAMP_HEADER);
 	const signature = request.headers.get(SIGNATURE_HEADER);
+	const nonce = request.headers.get(NONCE_HEADER);
 
-	if (!clientId || !timestamp || !signature) {
+	if (!clientId || !timestamp || !signature || !nonce) {
 		throw new UnauthorizedError('Missing authentication headers', 'auth_headers_missing');
+	}
+
+	const nonceError = validateNonce(nonce);
+	if (nonceError) {
+		throw nonceError;
 	}
 
 	const timestampSec = parseTimestamp(timestamp);
@@ -188,11 +236,15 @@ export const authenticateAndAuthorize = async (request: Request, env: Env, pathn
 
 	const rawBody = await request.text();
 	const canonicalQuery = canonicalizeQuery(search);
-	const canonicalRequest = createCanonicalRequest(request.method, pathname, canonicalQuery, timestamp, rawBody);
+	const canonicalRequest = createCanonicalRequest(request.method, pathname, canonicalQuery, timestamp, nonce, rawBody);
 	const isValid = await verifySignature(signature, clientConfig.secret, canonicalRequest);
 	if (!isValid) {
 		throw new UnauthorizedError('Invalid signature', 'auth_invalid_signature');
 	}
+
+	// Only claim the nonce once the signature itself is proven valid, so an attacker
+	// without the secret can't burn a legitimate request's nonce ahead of time.
+	await claimNonceOrThrow(env, clientId, nonce, timestampSec);
 
 	return {
 		clientId,

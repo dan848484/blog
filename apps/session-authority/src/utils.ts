@@ -29,3 +29,8 @@ export const getSessionStub = (sessionId: string, env: Env) => {
 	const id = env.SESSIONS.idFromName(sessionId);
 	return env.SESSIONS.get(id);
 };
+
+export const getReplayGuardStub = (key: string, env: Env) => {
+	const id = env.REPLAY_GUARD.idFromName(key);
+	return env.REPLAY_GUARD.get(id);
+};
