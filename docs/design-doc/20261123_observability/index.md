@@ -157,7 +157,14 @@ Not alerting on: 4xx responses and `level = error` logs as they are today (login
 1. Owner: add Web Analytics for `dan-dev.me` (and `www`) from the dashboard (steps above).
 2. Owner: confirm whether the account is on Workers Free or Paid. This decides the billing alert and whether Tail Workers and Logpush are even available.
 3. After the first deploy, open Workers Logs for `session-authority` and check what a typical day costs against the allowance.
-4. Change how session-authority logs (code change, not in this PR): in `src/index.ts`, log `HttpError` with status below 500 (authentication failures, unknown routes, validation) with `console.warn` or not at all, and keep `console.error` for 5xx and unexpected errors. Then a `level = error` monitor becomes a real failure signal.
+4. Change how session-authority logs (code change, not in this PR). Rule: log at error level only when the response is 5xx; everything that returns 4xx is `console.warn` or not logged. The single `console.error(error)` at the top of the `catch` in `src/index.ts` records every branch today, so it must move into the branches. The branches in `src/index.ts` (read 2026-11-24) are:
+   - `SyntaxError` (invalid JSON body) returns 400: warn or no log.
+   - `HttpError` with `status` below 500 (`BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError` including unknown routes, `MethodNotAllowedError`) returns 4xx: warn or no log.
+   - `HttpError` with `status` 500 or above (`InternalServerError`): keep `console.error`.
+   - Any other error returns 500: keep `console.error`.
+   - Check on `error.status >= 500` instead of the class name, so a future 5xx `HttpError` subclass stays at error level.
+   - Separately, `src/handlers/session.handler.ts` logs `console.error` for failed last-login updates and failed session cleanup. These are real failures (the response may still be 2xx), so they stay at error level. They are the only `console.error` calls outside `src/index.ts`.
+   After this change a `level = error` monitor reflects real failures only.
 5. Create the session-authority 5xx Monitor (status code based) and the email destination.
 6. At migration, add `observability` to the blog Worker and the reactions Worker, enable sampled traces, and drop the Vercel analytics packages.
 7. Decide whether site-down detection is needed and with what (Health Checks plan and cost need checking).
