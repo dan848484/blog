@@ -1,6 +1,9 @@
 import { baseUrl } from 'app/sitemap'
 import { getBlogPosts } from 'app/blog/utils'
 
+// Next 15+ no longer prerenders GET route handlers by default; keep the Next 14 behavior.
+export const dynamic = 'force-static'
+
 export async function GET() {
   let allBlogs = await getBlogPosts()
 
