@@ -26,7 +26,7 @@ Fixed constraints: infrastructure is unified on Cloudflare, backend code is Type
 
 The declared dimensions are the default of `BlogImage`, not measured values. The real pixel sizes were not checked (unverified). The images look like unprocessed phone photos.
 
-**Caching (unverified).** The `HEAD` responses carried no `Cache-Control` header and reported `cf-cache-status: DYNAMIC`. This only shows what a `HEAD` request returned. Whether `GET` requests are cached at the edge was not checked. This must be confirmed in Phase 0 because it affects every option.
+**Caching (measured once).** On 2026-11-24 the CoS sent two consecutive `GET` requests for `https://blog-images.dan-dev.me/2025-12-31-looking-back-on-december/IMG_5987.jpeg` (a JPEG, `content-length: 948603`). The first returned `cf-cache-status: MISS`, the second `cf-cache-status: HIT` with `age: 0`. Both carried `cache-control: max-age=14400` (4 hours). So the R2 custom domain is edge-cached for at least this file, and browsers are told to cache for 4 hours. This is **one image from one location, two requests**; other images, formats (WebP/AVIF), locations, and the real hit rate over time are not measured. The edge TTL, and whether the 4-hour value comes from a Cache Rule, a zone setting or the object metadata, were not checked (unverified). The `DYNAMIC` status seen earlier on 2026-11-23 came from `HEAD` requests (the cache status of `HEAD` is not representative of `GET`) and is superseded by this measurement.
 
 **How images are embedded.**
 
@@ -49,7 +49,7 @@ Evaluation criteria: cost within the 5 USD budget, effort, effect on loading spe
 
 When an image is uploaded, a script creates several widths (for example 480 / 960 / 1600 px) in AVIF/WebP (and a JPEG fallback), and puts them next to the original in R2. The site serves them through `srcset` and `sizes`, using a custom `loader` for `next/image` (or a plain `<picture>`/`<img srcset>` inside `BlogImage`).
 
-- **Cost.** R2 storage plus R2 operations. Cloudflare publishes the R2 free tier (Standard storage) as 10 GB-month storage, 1 million Class A and 10 million Class B operations per month, with free egress. Beyond the free tier: storage 0.015 USD per GB-month, Class A 4.50 USD per million, Class B 0.36 USD per million. Class B includes `GetObject` and `HeadObject`, so **every image request that reaches R2 is a billable read once the 10 million free reads are used**. Storage is not the concern: 28 images x about 7 variants stay well below 1 GB. Reads are the variable cost; see "R2 read cost estimate" below. Expected cost at current scale: 0 USD, provided the edge cache works (unverified, Phase 0 / Phase 1).
+- **Cost.** R2 storage plus R2 operations. Cloudflare publishes the R2 free tier (Standard storage) as 10 GB-month storage, 1 million Class A and 10 million Class B operations per month, with free egress. Beyond the free tier: storage 0.015 USD per GB-month, Class A 4.50 USD per million, Class B 0.36 USD per million. Class B includes `GetObject` and `HeadObject`, so **every image request that reaches R2 is a billable read once the 10 million free reads are used**. Storage is not the concern: 28 images x about 7 variants stay well below 1 GB. Reads are the variable cost; see "R2 read cost estimate" below. Expected cost at current scale: 0 USD, because the edge cache works for the one image measured (see Caching; other images and the real hit rate are unmeasured).
 - **Effort.** Medium. We need a build-time script (for example Node.js with `sharp`, in the style of `blog-ops-tool`), a naming convention for variants, an update to `BlogImage`, and a backfill of the 28 existing images. The author's upload flow has to include the script. Because this runs on a local machine or CI and not in a Worker, there are no Worker CPU or memory limits to worry about.
 - **Effect.** Largest and most predictable. Transferred bytes drop by roughly 90% or more (an estimate, to be measured in Phase 0), and the result is the same for every request because files are static and cacheable.
 - **Fit with vinext/Workers.** Good. Only static files from R2 are involved, and the Worker does no image work. A custom `loader` is a plain function on the Next side. **Whether vinext honors `next/image` custom loaders and `srcset` generation is unverified** and must be checked in Phase 0. If it does not, `BlogImage` can emit `<img srcset sizes>` itself, with no dependency on vinext.
@@ -104,7 +104,7 @@ Keep `unoptimized` and the original JPEGs.
 
 Checked 2026-11-24: R2 Standard pricing is 0.36 USD per million Class B operations with 10 million free per month, 4.50 USD per million Class A, and free egress (https://developers.cloudflare.com/r2/pricing/, page last updated 2026-10-30). `GetObject` and `HeadObject` are Class B.
 
-**Current page views are unknown.** The blog uses `@vercel/analytics`, which cannot be read from here, and no PV figure was provided (unverified). The table therefore shows scenarios, not measurements. Assumptions (mine): a post page loads about 8 images; with variants (option (a)) the browser fetches one variant per image, so about 8 R2-bound requests per page view when nothing is cached; with `unoptimized` it is also about 8 requests per page view. Adding more sizes per image does not multiply the reads, because `srcset` makes the browser pick one. It increases stored objects, not requests per view. The worst case below assumes **no edge cache at all** (every request reaches R2), which is the upper bound.
+**Current page views are unknown.** The blog uses `@vercel/analytics`, which cannot be read from here, and no PV figure was provided (unverified). The table therefore shows scenarios, not measurements. Assumptions (mine): a post page loads about 8 images; with variants (option (a)) the browser fetches one variant per image, so about 8 R2-bound requests per page view when nothing is cached; with `unoptimized` it is also about 8 requests per page view. Adding more sizes per image does not multiply the reads, because `srcset` makes the browser pick one. It increases stored objects, not requests per view. The worst case below assumes **no edge cache at all** (every request reaches R2), which is an upper bound; the one-image measurement above suggests the cache is active, so the real figure should be lower.
 
 | Page views per month | R2 reads, no cache (8 per PV) | Class B cost, no cache | Class B cost, edge cache hit rate 95% (est.) |
 | --- | --- | --- | --- |
@@ -114,11 +114,11 @@ Checked 2026-11-24: R2 Standard pricing is 0.36 USD per million Class B operatio
 | 3,000,000 | 24 million | about 5.04 USD ((24 - 10) x 0.36) | 0 USD (1.2 million reads) |
 | 10,000,000 | 80 million | about 25.2 USD | 0 USD (4 million reads) |
 
-So with no cache, reads alone would use up the 5 USD budget at roughly 3 million page views per month, and exceed it beyond that. The earlier statement that a traffic spike cannot exceed the budget was wrong for the no-cache case. With a working edge cache the reads reaching R2 are only the cache misses, which is why the cache matters more than the choice of option.
+So with no cache, reads alone would use up the 5 USD budget at roughly 3 million page views per month, and exceed it beyond that. The earlier statement that a traffic spike cannot exceed the budget was wrong for the no-cache case. With a working edge cache the reads reaching R2 are only the cache misses, which is why the cache matters more than the choice of option. The measurement above indicates the cache is working for the image tested.
 
-**Edge cache.** Cloudflare's documentation says a custom domain on an R2 bucket can use Cloudflare Cache, that by default only certain file types are cached, and that caching all files needs a Cache Everything rule (https://developers.cloudflare.com/r2/buckets/public-buckets/, page last updated 2026-11-12, checked 2026-11-24). Which extensions are cached by default (JPEG, WebP, AVIF) was not verified. The earlier `HEAD` check showed no `Cache-Control` and `cf-cache-status: DYNAMIC`, but `GET` behavior is unknown. Setting a long `Cache-Control` on the R2 objects (variants are immutable if the file name carries the width) or a Cache Rule makes repeated views hit the edge. The 95% hit rate in the table is an assumption, not a measurement. Smart Tiered Cache, which the same page mentions, further reduces reads for misses (effect unmeasured).
+**Edge cache.** Cloudflare's documentation says a custom domain on an R2 bucket can use Cloudflare Cache, that by default only certain file types are cached, and that caching all files needs a Cache Everything rule (https://developers.cloudflare.com/r2/buckets/public-buckets/, page last updated 2026-11-12, checked 2026-11-24). Which extensions are cached by default (JPEG, WebP, AVIF) was not verified. The `GET` measurement on 2026-11-24 (one image, one location) showed MISS then HIT with `max-age=14400`, so a Cache Everything rule is not known to be needed for JPEG; for WebP/AVIF variants it is unverified. Setting a longer `Cache-Control` on the R2 objects would reduce repeat downloads by returning visitors (variants are immutable if the file name carries the width), whereas the current 4 hours means a browser re-validates or re-fetches after 4 hours. The edge TTL is a separate setting and was not measured. The 95% hit rate in the table is an assumption, not a measurement. Smart Tiered Cache, which the same page mentions, further reduces reads for misses (effect unmeasured).
 
-**Safeguards.** Phase 0 measures the real hit rate (`cf-cache-status` on `GET`) and PV. Phase 1 sets the cache rule and `Cache-Control` before variants are added. A Cloudflare billing notification and a review of the R2 Class B metric after the first month can catch drift early (configuration not done here).
+**Safeguards.** Phase 0 measures the real hit rate (`cf-cache-status` on `GET`) and PV. Phase 1 decides whether to lengthen `Cache-Control` (see below). A Cloudflare billing notification and a review of the R2 Class B metric after the first month can catch drift early (configuration not done here).
 
 ## Decision
 
@@ -138,14 +138,14 @@ Reasons:
 **Phase 0: prerequisites (no code change to the product).**
 
 - Confirm how images are uploaded to R2 today and who runs it.
-- Measure the real pixel sizes of the 28 images and check `GET` caching (`cf-cache-status`, `Cache-Control`) on `blog-images.dan-dev.me`.
+- Measure the real pixel sizes of the 28 images. Extend the one-image `GET` cache measurement (MISS then HIT, `max-age=14400`) to a few more images and to WebP/AVIF test files once they exist, and from more than one location if possible.
 - Measure the baseline for one post (LCP and transferred bytes) after the migration, using the `unoptimized` build.
 - Check whether vinext supports `next/image` custom loaders and `srcset`. If not, plan to emit `<img srcset sizes>` in `BlogImage`.
 
 **Phase 1: quick wins that do not need new files.**
 
 - Stop passing `priority={true}` to every image. Keep it only for the first image of a post (the LCP candidate) and let the rest lazy-load. In the carousel, load only the current slide and the next.
-- Make sure images are edge-cached before adding variants: set a long `Cache-Control` on R2 objects or a Cache Rule (for example Cache Everything) on `blog-images.dan-dev.me`, if Phase 0 shows `GET` responses are not cached. This is required for the R2 read cost estimate to hold.
+- Decide on a longer `Cache-Control` for images. The current `max-age=14400` (4 hours) is acceptable for correctness, but a long value (for example one year with `immutable`) is safe for variants whose names include the width and never change. It cuts repeat downloads and revalidation for returning visitors. Setting it on R2 objects or through a Cache Rule is optional and does not block the later phases. Confirm that WebP/AVIF variants are also edge-cached (default cached file types were not verified) once Phase 2 produces them.
 
 **Phase 2: variant generation script.**
 
@@ -166,7 +166,7 @@ Reasons:
 ### Unknowns to resolve
 
 - How images are uploaded to R2 today. (unverified)
-- Real pixel sizes of the originals, whether `GET` responses are edge-cached, the actual edge hit rate, and current monthly page views. (unverified)
+- Real pixel sizes of the originals, the actual edge hit rate and edge TTL over time, edge caching of WebP/AVIF, and current monthly page views. (unverified; one JPEG was measured as cached on 2026-11-24)
 - vinext support for `next/image` custom loaders and `srcset`. (unverified)
 - For (b): whether `/cdn-cgi/image/` works with the R2 custom domain, which zone must have transformations enabled, and the Images binding limits. (unverified)
 - For (c): the real memory and CPU use of wasm decoding a 12 MP JPEG on Workers. (not tested)
