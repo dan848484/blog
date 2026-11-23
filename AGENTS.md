@@ -61,7 +61,7 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 - When a D1 database is created, renamed, replaced, or receives a new database ID, update both Wrangler configuration files in the same change.
 - Keep `database_name` and `database_id` synchronized for every affected environment: development/default, `stg`, and `prod`.
 - Do not leave a placeholder database ID in the Worker configuration after the corresponding database has been created and its real ID is present in `db/wrangler.jsonc`.
-- Before completing a Worker database-binding change, compare the two configurations and run a Wrangler deployment dry-run for each affected environment. Use `pnpm --dir apps/session-authority exec wrangler deploy --dry-run` for the default environment and add `--env stg` or `--env prod` for named environments.
+- Before completing a Worker database-binding change, compare the two configurations and run a Wrangler deployment dry-run for each affected environment. Use `pnpm --dir apps/session-authority exec wrangler deploy --dry-run` for the default (dev) environment, which targets the `session-authority-dev` Worker and the `accounts-dev` database, and add `--env stg` or `--env prod` for named environments. The production Worker is `session-authority` and is only reachable through `--env prod`; never run a non-dry-run `wrangler deploy` without an explicit `--env`.
 - Schema migrations remain under `db/migrations/`; do not duplicate migration files under the Worker app merely to keep the binding configuration synchronized.
 
 ## Validation Rules

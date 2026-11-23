@@ -13,7 +13,7 @@ pnpm --dir apps/session-authority test
 pnpm --dir apps/session-authority deploy
 ```
 
-`pnpm --dir apps/session-authority deploy` maps to `wrangler deploy --env prod --keep-vars`. The `prod` environment keeps the existing `session-authority` Worker name and binds `ACCOUNTS_DB` to `accounts-prod-db`. The command preserves Cloudflare-managed plain vars and applies Durable Object migrations declared in [`wrangler.jsonc`](/Users/danfuji/Documents/Projects/blog/apps/session-authority/wrangler.jsonc).
+`pnpm --dir apps/session-authority deploy` maps to `wrangler deploy --env prod --keep-vars`. The default (top-level) environment is dev: it deploys the separate `session-authority-dev` Worker bound to `accounts-dev`, so a deploy without `--env` can never overwrite the production Worker. The `prod` environment keeps the existing `session-authority` Worker name and binds `ACCOUNTS_DB` to `accounts-prod-db`. The command preserves Cloudflare-managed plain vars and applies Durable Object migrations declared in [`wrangler.jsonc`](/Users/danfuji/Documents/Projects/blog/apps/session-authority/wrangler.jsonc).
 
 ## GitHub Secrets
 

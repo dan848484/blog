@@ -5,7 +5,7 @@
   "d1_databases": [
     {
       "binding": "ACCOUNTS_DB",
-      "database_name": "accounts-dev-db",
+      "database_name": "accounts-dev",
       "database_id": "13e990bb-368c-43f1-a40b-74a34d80ae56",
       "migrations_dir": "migrations/users",
     },
