@@ -20,7 +20,7 @@ Current state (checked 2026-11-23 against the Cloudflare API and `curl`, not re-
 
 Related documents:
 
-- Service Binding authentication (replaces HMAC between the blog and `session-authority`): `docs/design-doc/20261124_service_binding_auth/index.md` (planned path, written separately on `docs/service-binding-auth`; not part of this document).
+- Service Binding authentication (replaces HMAC between the blog and `session-authority`): `docs/design-doc/20261124_service_binding_authentication/index.md` (PR #36, written separately; not part of this document).
 - Image optimization: PR #32 (separate design doc).
 - Observability: PR #34 (separate design doc).
 
