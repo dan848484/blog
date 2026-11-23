@@ -45,10 +45,10 @@ Each stage is independently reversible until stage 6. Stage N+1 does not start u
 | # | Stage | What happens | Exit criteria | Rollback |
 | --- | --- | --- | --- | --- |
 | 0 | Next 16 on Vercel (prerequisite) | PR #33 merged and running on Vercel. | Production on Next 16 / React 19 for at least a few days without errors. Login, post pages, OG image (`/og`) work. | Vercel Instant Rollback to the previous deployment (seconds). |
-| 1 | vinext compatibility | Run `vinext check` on the Next 16 code and fix or accept each reported item (see "vinext check result"). Add `apps/blog/wrangler.jsonc`, vinext config, `vars`. Remove `@vercel/analytics` and `@vercel/speed-insights`. Set images to `unoptimized`. | `vinext build` succeeds. `wrangler dev` renders every route; login flow works locally against `session-authority-dev`. No change to production. | Nothing deployed yet; revert the PR. |
-| 2 | Worker on `workers.dev` with Access | Deploy the dev Worker (`blog-dev`) and the prod Worker (`blog`) on `workers.dev`. Apply Access to both (and to preview URLs). Register prod secrets. Enable Web Analytics. | Every page returns the same HTML as Vercel (spot-check list in the PR). The HTTPS + HMAC call from the Worker to `session-authority` works (today's mechanism, unchanged; whether a Worker can fetch another Worker's `workers.dev` URL in the same account is **Not verified**, so this is tested here). CPU time per request is measured (Workers observability) and is below the Free limit. The Web Analytics beacon appears (or the manual snippet is added). | `wrangler rollback` for a bad version; or disable the `workers.dev` route. Production traffic is untouched. |
+| 1 | vinext compatibility | Run `vinext check` on the Next 16 code and fix or accept each reported item (see "vinext check result"). Add `apps/blog/wrangler.jsonc`, vinext config, `vars`. Remove `@vercel/analytics` and `@vercel/speed-insights`. Set images to `unoptimized`. | `vinext build` succeeds. `wrangler dev` renders every route that does not need a login (post pages, index, `/og`, RSS/sitemap if present) and the output matches the Vercel build. `GET /api/auth/login` reaches the handler and returns a redirect to the Yahoo! ID authorization endpoint with the configured `YAHOO_REDIRECT_URI`; the login is **not** completed here, because no callback URL is registered for local or `workers.dev` hosts (the code uses the configured `YAHOO_REDIRECT_URI`). Completing a login is verified on production in stage 4. No change to production. | Nothing deployed yet; revert the PR. |
+| 2 | Worker on `workers.dev` with Access | Deploy the dev Worker (`blog-dev`) and the prod Worker (`blog`) on `workers.dev`. Apply Access as follows (see "Where Access applies"): `blog-dev` is protected at Worker level (all traffic); `blog` is protected only on its `workers.dev` hostname (hostname-based application) and on its preview URLs (`preview_worker` destination). Do **not** apply Worker-level "all traffic" Access to `blog`, and do not enable account-level "Protect all Workers" with all traffic. Register prod secrets. Enable Web Analytics. | Every page returns the same HTML as Vercel (spot-check list in the PR). The HTTPS + HMAC call from the Worker to `session-authority` works (today's mechanism, unchanged; whether a Worker can fetch another Worker's `workers.dev` URL in the same account is **Not verified**, so this is tested here). CPU time per request is measured (Workers observability) and is below the Free limit. The Web Analytics beacon appears (or the manual snippet is added). Unauthenticated requests to the `blog` and `blog-dev` `workers.dev` hostnames and to a preview URL are blocked by Access. Login is not tested in this stage (no registered callback). | `wrangler rollback` for a bad version; or disable the `workers.dev` route. Production traffic is untouched. |
 | 3 | PR previews | GitHub Actions workflow runs `wrangler versions upload` per PR and comments the Version URL. | A test PR gets a working, Access-protected preview URL; unauthenticated requests are blocked. | Delete the workflow. |
-| 4 | Cutover by route | Add the route `dan-dev.me/*` to the prod `blog` Worker. DNS is unchanged (Vercel `A` record stays, still proxied), so traffic reaches the Worker first. `www` is not touched. | At least 3 days of production traffic with no increase in 5xx, no `Exceeded CPU` errors on Free (otherwise go Paid first), login works for the owner. Vercel is still deployed and idle. | Remove the route (`wrangler deploy` with the route removed, or dashboard/API). Traffic returns to Vercel in tens of seconds. Whether `wrangler deploy` deletes routes that were removed from the config is **Not verified**; use the API/dashboard for speed and reconcile the config afterwards. |
+| 4 | Cutover by route | Add the route `dan-dev.me/*` to the prod `blog` Worker. DNS is unchanged (Vercel `A` record stays, still proxied), so traffic reaches the Worker first. `www` is not touched. | At least 3 days of production traffic with no increase in 5xx, no `Exceeded CPU` errors on Free (otherwise go Paid first), the owner completes a Yahoo! ID login on `https://dan-dev.me` (the first full login test of the Worker; do it within the first hour after the route is added, and roll back if it fails). **Access does not apply to the public hostname**: from a logged-out client (a private window, and `curl -sI https://dan-dev.me/` with no cookies) the response is the site itself (HTTP 200, no redirect to `*.cloudflareaccess.com`), and the Zero Trust application list contains no Worker-level (`worker` / `all_workers`) application covering `blog` and no `dan-dev.me` hostname application. The same check is repeated after stage 5. Vercel is still deployed and idle. | Remove the route (`wrangler deploy` with the route removed, or dashboard/API). Traffic returns to Vercel in tens of seconds. Whether `wrangler deploy` deletes routes that were removed from the config is **Not verified**; use the API/dashboard for speed and reconcile the config afterwards. |
 | 5 | Custom domain and `www` redirect | Replace the apex route with a Custom Domain on `dan-dev.me`. For `www`: delete the Vercel `CNAME`, add a proxied placeholder record, add a Redirect Rule `www -> apex` (301). | `dan-dev.me` is served as a Custom Domain; `www.dan-dev.me/any/path?q=1` returns 301 to `https://dan-dev.me/any/path?q=1`. | Re-create the Vercel DNS records (A for apex, CNAME for `www`), delete the Custom Domain / Redirect Rule. Minutes (records are proxied). Vercel project must still exist, so it is not deleted in this stage. |
 | 6 | Remove Vercel | After 14 days stable on stage 5: remove the domains from the Vercel project, then delete the project. | No traffic in Vercel logs for 14 days. | None after deletion. This is the only irreversible step; it is a separate, explicit decision. |
 
@@ -78,7 +78,7 @@ To fill this section: run `cd apps/blog && npx vinext check` in a Next 16 checko
 | # | Operation | Stage | Who | When | Reversible by |
 | --- | --- | --- | --- | --- | --- |
 | P1 | Merge PR #33 (Vercel deploy of Next 16) | 0 | Owner | Before everything | Vercel Instant Rollback |
-| P2 | Create the prod Worker `blog` and first deploy (`workers.dev`, Access on) | 2 | Owner or CI after owner-approved merge | Stage 2 | Delete Worker / disable route |
+| P2 | Create the prod Worker `blog` and first deploy (`workers.dev` hostname behind hostname-based Access; no Worker-level all-traffic Access) | 2 | Owner or CI after owner-approved merge | Stage 2 | Delete Worker / disable route |
 | P3 | `wrangler secret put` for prod `blog` (values copied from Vercel; includes the HMAC client secret for `next-web` and `YAHOO_CLIENT_SECRET`) | 2 | Owner only | Stage 2 | `wrangler secret delete` / re-put |
 | P4 | Enable Zero Trust (if not yet enabled) and create the Access applications/policies | 2 | Owner (`terraform apply`, or dashboard once) | Stage 2 | Remove application |
 | P5 | Enable Web Analytics for the zone | 2 | Owner | Stage 2 | Disable in dashboard |
@@ -151,8 +151,8 @@ Sources (verified 2026-11-24): https://developers.cloudflare.com/workers/platfor
 | `session-authority` target | Worker `session-authority` (`--env prod`) with D1 `accounts-prod-db` | Worker `session-authority-dev` with D1 `accounts-dev` | Same as dev (follows from using the `blog-dev` Worker) |
 | `SESSION_AUTHORITY_ORIGIN` | Same value as on Vercel today (not visible to this document; **Not verified**) | The `session-authority-dev` URL (**Not verified**) | Same as dev |
 | Images | `blog-images.dan-dev.me` (R2), `unoptimized` | Same host | Same host |
-| Cloudflare Access | No (public site) | Yes, owner only | Yes, owner only (shared preview policy) |
-| Yahoo! ID login | Yes (callback `https://dan-dev.me/api/auth/callback`) | Not supported initially (no registered callback) | Not supported |
+| Cloudflare Access | No on `dan-dev.me` and `www`. Yes on `blog.<account-subdomain>.workers.dev` (hostname-based) and on `blog` preview URLs (`preview_worker`) | Yes, owner only, Worker level (all traffic) | Yes, owner only (preview URLs, shared preview policy) |
+| Yahoo! ID login | Yes (callback `https://dan-dev.me/api/auth/callback`); first verified in stage 4 | Not supported initially (no registered callback) | Not supported |
 | Web Analytics | Yes | No | No |
 | Stage 2+ secrets | `wrangler secret` on `blog` | `wrangler secret --env dev` | Inherited from `blog-dev` |
 
@@ -162,6 +162,27 @@ Facts behind this table (verified 2026-11-24):
 - Access can protect one Worker (all its routes, Custom Domains, `workers.dev` and previews), all preview URLs, or a hostname; preview URLs share one account-level policy (https://developers.cloudflare.com/workers/configuration/cloudflare-access/ , https://developers.cloudflare.com/changelog/post/2025-12-03-reusable-access-policies/). Validating the `Cf-Access-Jwt-Assertion` header in the Worker (or using `ctx.access`) is recommended by the docs for full protection.
 - Preview URL settings are controlled by `preview_urls` and `workers_dev` in `wrangler.jsonc`.
 - Web Analytics for proxied hostnames can be enabled from the dashboard with automatic injection; injection does not work if `Cache-Control` contains `no-transform` (https://developers.cloudflare.com/web-analytics/get-started/). Whether automatic injection works when the response comes from a Worker rather than an origin is **Not verified**; stage 2 checks this and falls back to the manual snippet.
+
+### Where Access applies
+
+Access must never cover `dan-dev.me`, because the public site has to stay public after stage 4. The official documentation (verified 2026-11-24, https://developers.cloudflare.com/workers/configuration/cloudflare-access/ ) says:
+
+- Worker-level protection ("Production and preview deployments for one Worker", destination `worker`) "protects the entire Worker regardless of how it is accessed", including its routes, Custom Domains, `workers.dev` hostname and previews. Applied to `blog`, it would also cover the `dan-dev.me/*` route added in stage 4 and hide the public site.
+- Hostname-based Access (a self-hosted application whose domain is a hostname or path) "protects only that exact URL", for example a `workers.dev` hostname.
+- Preview-only protection exists per Worker (`preview_worker`) and for all Workers (`all_preview_workers`).
+- When rules overlap, the most specific wins: hostname/path rule, then Worker-level rule, then account-level rule. Removing a specific rule can expose a broader rule underneath. Account-level "protect all Workers" with all traffic would therefore also cover `blog` unless a Worker-level bypass exists.
+
+Resulting rules:
+
+| Target | Access scope | Reason |
+| --- | --- | --- |
+| `blog-dev` (all of it) | Worker-level, all traffic (`worker`) | It has no public hostname. |
+| `blog` on `workers.dev` | Hostname-based application for `blog.<account-subdomain>.workers.dev` | Owner-only staging access before the cutover, without touching other hostnames. |
+| `blog` preview URLs (if enabled) | `preview_worker` (previews only) | Version URLs are public unless protected. |
+| `dan-dev.me`, `www.dan-dev.me` | None | Public site. |
+| Account level | Do not enable "Protect all Workers" with all traffic (previews only, `all_preview_workers`, is acceptable) | It would be the fallback for `blog` on `dan-dev.me`. |
+
+Stage 4 and stage 5 exit criteria include a logged-out check that the public hostname is not behind Access. Which Access destination types Terraform supports (`worker`, `preview_worker`) is **Not verified**; the Access applications are created by dashboard or API until confirmed.
 
 ## Consequences
 
@@ -186,6 +207,7 @@ At most five. Each has a recommendation; none blocks stages 0 to 2.
 
 1. **Which backend do PR previews use?**
    - Options: (a) build previews from `blog-dev` so they use `session-authority-dev`; (b) build previews from `blog` (production bindings); (c) use the newer `wrangler preview` (isolated environments per branch).
+   - Login on dev and previews is a related decision for the owner: (i) none (default in this document; login is verified on production in stage 4); (ii) register an extra Yahoo! ID callback URL for `blog-dev` (whether Yahoo allows more than one callback or application is **Not verified**). Recommendation: (i).
    - Recommendation: (a). It is the only option that cannot touch production data without new work. (c) is listed in the docs as the recommended preview workflow but its constraints with vinext and Durable Objects were not checked (**Not verified**).
 2. **Adopt Terraform now or after the cutover?**
    - Options: (a) introduce the Terraform PR before stage 2 (so Access and the `www` redirect are code from the start); (b) do stages 0 to 4 with the dashboard and introduce Terraform before stage 5; (c) never, use the dashboard.
