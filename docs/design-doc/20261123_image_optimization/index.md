@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Nothing in this document is implemented. Facts about prices and limits were checked against the official Cloudflare documentation on 2026-11-23 (sources are listed at the end).
+Proposed. Nothing in this document is implemented. Facts about prices and limits were checked against the official Cloudflare documentation on 2026-11-23 (R2 read costs re-checked on 2026-11-24) (sources are listed at the end).
 
 ## Context
 
@@ -49,7 +49,7 @@ Evaluation criteria: cost within the 5 USD budget, effort, effect on loading spe
 
 When an image is uploaded, a script creates several widths (for example 480 / 960 / 1600 px) in AVIF/WebP (and a JPEG fallback), and puts them next to the original in R2. The site serves them through `srcset` and `sizes`, using a custom `loader` for `next/image` (or a plain `<picture>`/`<img srcset>` inside `BlogImage`).
 
-- **Cost.** Only R2 storage and operations. Cloudflare publishes the R2 free tier as 10 GB-month storage, 1 million Class A and 10 million Class B operations per month, with free egress. Storage beyond that is 0.015 USD per GB-month. 28 images x about 7 variants stay well below 1 GB even with generous quality settings. Expected cost: 0 USD. No per-request fee.
+- **Cost.** R2 storage plus R2 operations. Cloudflare publishes the R2 free tier (Standard storage) as 10 GB-month storage, 1 million Class A and 10 million Class B operations per month, with free egress. Beyond the free tier: storage 0.015 USD per GB-month, Class A 4.50 USD per million, Class B 0.36 USD per million. Class B includes `GetObject` and `HeadObject`, so **every image request that reaches R2 is a billable read once the 10 million free reads are used**. Storage is not the concern: 28 images x about 7 variants stay well below 1 GB. Reads are the variable cost; see "R2 read cost estimate" below. Expected cost at current scale: 0 USD, provided the edge cache works (unverified, Phase 0 / Phase 1).
 - **Effort.** Medium. We need a build-time script (for example Node.js with `sharp`, in the style of `blog-ops-tool`), a naming convention for variants, an update to `BlogImage`, and a backfill of the 28 existing images. The author's upload flow has to include the script. Because this runs on a local machine or CI and not in a Worker, there are no Worker CPU or memory limits to worry about.
 - **Effect.** Largest and most predictable. Transferred bytes drop by roughly 90% or more (an estimate, to be measured in Phase 0), and the result is the same for every request because files are static and cacheable.
 - **Fit with vinext/Workers.** Good. Only static files from R2 are involved, and the Worker does no image work. A custom `loader` is a plain function on the Next side. **Whether vinext honors `next/image` custom loaders and `srcset` generation is unverified** and must be checked in Phase 0. If it does not, `BlogImage` can emit `<img srcset sizes>` itself, with no dependency on vinext.
@@ -91,7 +91,7 @@ Keep `unoptimized` and the original JPEGs.
 | | (a) Pre-generated variants in R2 | (b) Cloudflare Images transformations | (c) Resize in a Worker | (d) None |
 | --- | --- | --- | --- | --- |
 | Extra monthly cost (this blog) | 0 USD (R2 free tier) | 0 USD (under 5,000 unique transformations) | Uses Workers Paid CPU; likely 0 USD extra but untested | 0 USD |
-| Cost growth | Storage only | 0.50 USD per 1,000 unique transformations | CPU time | None |
+| Cost growth | R2 reads (Class B, 0.36 USD per million beyond 10 million free); small if edge-cached | 0.50 USD per 1,000 unique transformations | CPU time | None |
 | Effort | Medium (script, loader, backfill, upload flow) | Low to medium (loader, zone setup) | High | None |
 | Transfer reduction | Large (estimated; not measured) | Large (estimated; not measured) | Large after caching | None |
 | First-request latency | None (static) | Extra on first request per variant | Highest, may fail on 12 MP originals | None |
@@ -100,13 +100,33 @@ Keep `unoptimized` and the original JPEGs.
 | Vendor lock-in | None | Yes (URL format) | None | None |
 | Main risk | Upload flow not updated | Free-plan terms or limits change; unverified setup on the R2 custom domain | Memory and CPU limits | Poor LCP |
 
+### R2 read cost estimate
+
+Checked 2026-11-24: R2 Standard pricing is 0.36 USD per million Class B operations with 10 million free per month, 4.50 USD per million Class A, and free egress (https://developers.cloudflare.com/r2/pricing/, page last updated 2026-10-30). `GetObject` and `HeadObject` are Class B.
+
+**Current page views are unknown.** The blog uses `@vercel/analytics`, which cannot be read from here, and no PV figure was provided (unverified). The table therefore shows scenarios, not measurements. Assumptions (mine): a post page loads about 8 images; with variants (option (a)) the browser fetches one variant per image, so about 8 R2-bound requests per page view when nothing is cached; with `unoptimized` it is also about 8 requests per page view. Adding more sizes per image does not multiply the reads, because `srcset` makes the browser pick one. It increases stored objects, not requests per view. The worst case below assumes **no edge cache at all** (every request reaches R2), which is the upper bound.
+
+| Page views per month | R2 reads, no cache (8 per PV) | Class B cost, no cache | Class B cost, edge cache hit rate 95% (est.) |
+| --- | --- | --- | --- |
+| 10,000 | 80,000 | 0 USD (free tier) | 0 USD |
+| 100,000 | 800,000 | 0 USD | 0 USD |
+| 1,000,000 | 8 million | 0 USD | 0 USD |
+| 3,000,000 | 24 million | about 5.04 USD ((24 - 10) x 0.36) | 0 USD (1.2 million reads) |
+| 10,000,000 | 80 million | about 25.2 USD | 0 USD (4 million reads) |
+
+So with no cache, reads alone would use up the 5 USD budget at roughly 3 million page views per month, and exceed it beyond that. The earlier statement that a traffic spike cannot exceed the budget was wrong for the no-cache case. With a working edge cache the reads reaching R2 are only the cache misses, which is why the cache matters more than the choice of option.
+
+**Edge cache.** Cloudflare's documentation says a custom domain on an R2 bucket can use Cloudflare Cache, that by default only certain file types are cached, and that caching all files needs a Cache Everything rule (https://developers.cloudflare.com/r2/buckets/public-buckets/, page last updated 2026-11-12, checked 2026-11-24). Which extensions are cached by default (JPEG, WebP, AVIF) was not verified. The earlier `HEAD` check showed no `Cache-Control` and `cf-cache-status: DYNAMIC`, but `GET` behavior is unknown. Setting a long `Cache-Control` on the R2 objects (variants are immutable if the file name carries the width) or a Cache Rule makes repeated views hit the edge. The 95% hit rate in the table is an assumption, not a measurement. Smart Tiered Cache, which the same page mentions, further reduces reads for misses (effect unmeasured).
+
+**Safeguards.** Phase 0 measures the real hit rate (`cf-cache-status` on `GET`) and PV. Phase 1 sets the cache rule and `Cache-Control` before variants are added. A Cloudflare billing notification and a review of the R2 Class B metric after the first month can catch drift early (configuration not done here).
+
 ## Decision
 
 We recommend **(a) generating variants at upload time and storing them in R2**, rolled out in phases, with **(b) kept as the fallback** if the upload-flow change turns out to be unworkable.
 
 Reasons:
 
-1. **Cost is predictable and effectively zero.** There is no per-request or per-transformation fee, so the budget cannot be exceeded by a traffic spike or by adding images. (b) is also free at this scale, but its pricing and free-plan terms are controlled by the vendor and the setup on the R2 custom domain is unverified.
+1. **Cost is low and has no per-image-variant fee.** Storage is far below the free tier. R2 reads are billed (Class B), but with the edge cache working most requests never reach R2, and even with no cache the cost stays inside the budget up to a few million page views per month (see the estimate below). (b) is also free at this scale, but its pricing and free-plan terms are controlled by the vendor and the setup on the R2 custom domain is unverified. Note that (b) also reads the original from R2 (cached by Cloudflare), so it is not free of R2 reads either.
 2. **No runtime work on Workers.** This keeps the migration simple: the Worker only serves HTML and the images are static files, avoiding the CPU/memory limits of (c) and the first-hit latency of (b).
 3. **Smallest dependency on vinext.** If vinext does not support custom image loaders, a plain `srcset` in `BlogImage` still works.
 4. **The cost of (a) is mostly one-time effort** (a script and 28 backfills), which is small for a blog of this size.
@@ -125,7 +145,7 @@ Reasons:
 **Phase 1: quick wins that do not need new files.**
 
 - Stop passing `priority={true}` to every image. Keep it only for the first image of a post (the LCP candidate) and let the rest lazy-load. In the carousel, load only the current slide and the next.
-- Set a long `Cache-Control` on R2 objects or through a Cache Rule on `blog-images.dan-dev.me`, if Phase 0 shows images are not edge-cached.
+- Make sure images are edge-cached before adding variants: set a long `Cache-Control` on R2 objects or a Cache Rule (for example Cache Everything) on `blog-images.dan-dev.me`, if Phase 0 shows `GET` responses are not cached. This is required for the R2 read cost estimate to hold.
 
 **Phase 2: variant generation script.**
 
@@ -146,7 +166,7 @@ Reasons:
 ### Unknowns to resolve
 
 - How images are uploaded to R2 today. (unverified)
-- Real pixel sizes of the originals and whether `GET` responses are edge-cached. (unverified)
+- Real pixel sizes of the originals, whether `GET` responses are edge-cached, the actual edge hit rate, and current monthly page views. (unverified)
 - vinext support for `next/image` custom loaders and `srcset`. (unverified)
 - For (b): whether `/cdn-cgi/image/` works with the R2 custom domain, which zone must have transformations enabled, and the Images binding limits. (unverified)
 - For (c): the real memory and CPU use of wasm decoding a 12 MP JPEG on Workers. (not tested)
@@ -163,4 +183,5 @@ All checked on 2026-11-23.
 - Images binding (page last updated 2026-11-18): https://developers.cloudflare.com/images/transform-images/bindings/
 - Workers limits (page last updated 2026-11-19): https://developers.cloudflare.com/workers/platform/limits/
 - Workers pricing: https://developers.cloudflare.com/workers/platform/pricing/
-- R2 pricing (page last updated 2026-10-30): https://developers.cloudflare.com/r2/pricing/
+- R2 pricing (page last updated 2026-10-30; re-checked 2026-11-24): https://developers.cloudflare.com/r2/pricing/
+- R2 public buckets and custom domain caching (page last updated 2026-11-12; checked 2026-11-24): https://developers.cloudflare.com/r2/buckets/public-buckets/
