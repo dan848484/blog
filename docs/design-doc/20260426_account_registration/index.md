@@ -109,7 +109,7 @@ The users domain will use separate D1 databases per environment.
 
 The preferred database names are:
 
-- `accounts-dev-db`
+- `accounts-dev`
 - `accounts-stg-db`
 - `accounts-prod-db`
 
@@ -127,7 +127,7 @@ Environment separation happens at the database level, not in table names.
 Example structure:
 
 ```txt
-accounts-dev-db database:
+accounts-dev database:
   users
   user_identities
 
