@@ -8,7 +8,7 @@ Proposed. Nothing in this document is implemented. Facts about prices and limits
 
 The blog (`apps/blog`) is moving from Vercel to Cloudflare Workers (vinext). Vercel's image optimization (the automatic resizing done by `next/image`) will not be available after the move. It has already been decided that **the migration ships with no optimization (`unoptimized`)**. This document compares the options for optimizing images afterward, so that we can choose one before reaching for paid Cloudflare Images.
 
-Fixed constraints: infrastructure is unified on Cloudflare, backend code is TypeScript on Workers, and the budget for the whole blog is about 5 USD per month (Workers Paid assumed).
+Fixed constraints: infrastructure is unified on Cloudflare, backend code is TypeScript on Workers, and the budget for the whole blog is about 5 USD per month in total (Workers plan plus R2 and everything else). The Workers plan is decided as: start on Free, move to Paid (5 USD per month) only if Free is not enough. Any image cost therefore has to be judged against what is left after the Workers plan: about 5 USD while on Free, about 0 USD once on Paid.
 
 ### Current state
 
@@ -43,7 +43,7 @@ The declared dimensions are the default of `BlogImage`, not measured values. The
 
 ### Options
 
-Evaluation criteria: cost within the 5 USD budget, effort, effect on loading speed (LCP and transferred bytes), and fit with vinext on Workers.
+Evaluation criteria: cost within the 5 USD blog-wide budget (Workers plan + R2 + image services), effort, effect on loading speed (LCP and transferred bytes), and fit with vinext on Workers.
 
 #### (a) Generate variants at upload time and store them in R2
 
@@ -114,7 +114,16 @@ Checked 2026-11-24: R2 Standard pricing is 0.36 USD per million Class B operatio
 | 3,000,000 | 24 million | about 5.04 USD ((24 - 10) x 0.36) | 0 USD (1.2 million reads) |
 | 10,000,000 | 80 million | about 25.2 USD | 0 USD (4 million reads) |
 
-So with no cache, reads alone would use up the 5 USD budget at roughly 3 million page views per month, and exceed it beyond that. The earlier statement that a traffic spike cannot exceed the budget was wrong for the no-cache case. With a working edge cache the reads reaching R2 are only the cache misses, which is why the cache matters more than the choice of option. The measurement above indicates the cache is working for the image tested.
+**Budget judged for the whole blog.** The budget is about 5 USD per month in total, so the R2 read cost is added to the Workers plan, not compared with 5 USD alone. Workers prices below were checked on 2026-11-23 (https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/workers/platform/pricing/): Free allows 100,000 requests per day and 10 ms CPU per request; Paid is 5 USD per month and includes 10 million requests. Image requests go from the browser straight to `blog-images.dan-dev.me` and do not pass through the blog Worker (assumption, consistent with the current setup), so images do not consume Worker requests. Assumption: about 1 Worker request per page view (the HTML); other routes, RSC requests and bots add more, so the Free limit may be reached at fewer page views than shown (the real count is unknown).
+
+| Scenario | Workers | R2 reads (Class B) | Total for the blog | Page views per month where the 5 USD budget is exceeded |
+| --- | --- | --- | --- | --- |
+| No edge cache, Workers Free | 0 USD | (reads - 10 million) x 0.36 USD per million | 5 USD reached at 24 million reads | about 3 million (R2 reads alone reach 5.04 USD). The Free Workers limit (100,000 requests per day, about 3 million per month at 1 request per page view) is reached at about the same point, so a move to Paid would also be needed there. |
+| No edge cache, Workers Paid | 5 USD | the same | 5 USD already used; every read beyond the 10 million free ones adds cost | about 1.25 million (10 million reads at 8 per page view). At 3 million page views the total is about 10 USD (5 + 5.04). |
+| Edge cache hit rate 95% (assumed), Workers Free | 0 USD | 0.4 reads per page view | 0 USD | beyond about 25 million page views for the R2 free reads, but the Workers Free limit comes first (about 3 million, or fewer). |
+| Edge cache hit rate 95% (assumed), Workers Paid | 5 USD | 0.4 reads per page view | 5 USD | R2 reads stay free until about 25 million page views per month; the Paid plan's 10 million included requests are reached first (about 10 million at 1 request per page view). |
+
+Reading the table: **without an edge cache, R2 reads alone would use the whole budget at about 3 million page views per month on Free Workers, and would break the budget from about 1.25 million page views once Workers is on Paid.** The earlier statement that the budget holds without a cache up to a few million page views per month was wrong, because it ignored the Workers plan. **With a working edge cache, image reads stay inside the R2 free tier up to roughly 25 million page views per month, and the Workers plan alone decides the total.** The edge cache measurement above (one image) indicates the cache is working, but the 95% hit rate and the page views are unmeasured, so Phase 0 must measure both before this conclusion is relied on.
 
 **Edge cache.** Cloudflare's documentation says a custom domain on an R2 bucket can use Cloudflare Cache, that by default only certain file types are cached, and that caching all files needs a Cache Everything rule (https://developers.cloudflare.com/r2/buckets/public-buckets/, page last updated 2026-11-12, checked 2026-11-24). Which extensions are cached by default (JPEG, WebP, AVIF) was not verified. The `GET` measurement on 2026-11-24 (one image, one location) showed MISS then HIT with `max-age=14400`, so a Cache Everything rule is not known to be needed for JPEG; for WebP/AVIF variants it is unverified. Setting a longer `Cache-Control` on the R2 objects would reduce repeat downloads by returning visitors (variants are immutable if the file name carries the width), whereas the current 4 hours means a browser re-validates or re-fetches after 4 hours. The edge TTL is a separate setting and was not measured. The 95% hit rate in the table is an assumption, not a measurement. Smart Tiered Cache, which the same page mentions, further reduces reads for misses (effect unmeasured).
 
@@ -126,7 +135,7 @@ We recommend **(a) generating variants at upload time and storing them in R2**, 
 
 Reasons:
 
-1. **Cost is low and has no per-image-variant fee.** Storage is far below the free tier. R2 reads are billed (Class B), but with the edge cache working most requests never reach R2, and even with no cache the cost stays inside the budget up to a few million page views per month (see the estimate below). (b) is also free at this scale, but its pricing and free-plan terms are controlled by the vendor and the setup on the R2 custom domain is unverified. Note that (b) also reads the original from R2 (cached by Cloudflare), so it is not free of R2 reads either.
+1. **Cost is low and has no per-image-variant fee, as long as the edge cache holds.** Storage is far below the free tier. R2 reads are billed (Class B), so the result depends on the edge cache: with a working cache the image reads stay free up to roughly 25 million page views per month and the blog-wide total is just the Workers plan (0 USD on Free, 5 USD on Paid). Without a cache the blog-wide budget is exceeded at about 3 million page views per month on Free Workers, and from about 1.25 million on Paid (see "Budget judged for the whole blog"). The cache was measured as working for one image only, which is why Phase 0 measures the hit rate and the page views. (b) is also free at this scale, but its pricing and free-plan terms are controlled by the vendor and the setup on the R2 custom domain is unverified. Note that (b) also reads the original from R2 (cached by Cloudflare), so it is not free of R2 reads either.
 2. **No runtime work on Workers.** This keeps the migration simple: the Worker only serves HTML and the images are static files, avoiding the CPU/memory limits of (c) and the first-hit latency of (b).
 3. **Smallest dependency on vinext.** If vinext does not support custom image loaders, a plain `srcset` in `BlogImage` still works.
 4. **The cost of (a) is mostly one-time effort** (a script and 28 backfills), which is small for a blog of this size.
