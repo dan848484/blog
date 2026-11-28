@@ -59,6 +59,10 @@ export const validateSessionHandler = async (_request: Request, env: Env, rawBod
 	const validateRes = await stub.fetch('https://sessions/validate', { method: 'POST' });
 	if (!validateRes.ok) {
 		const validateError = await validateRes.json<ApiFailure>();
+		if (validateRes.status >= 500) {
+			// The API still answers 401, so index.ts only sees a 4xx; log the real failure here.
+			console.error('Session DO validate failed', validateRes.status, validateError.error.errorType);
+		}
 		throw new UnauthorizedError(validateError.error.message ?? 'Invalid session', validateError.error.errorType);
 	}
 

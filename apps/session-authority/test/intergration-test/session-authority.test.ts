@@ -502,12 +502,34 @@ describe('session-authority integration', () => {
 			const spies = spyConsole();
 			try {
 				await expectError(await post('/session/create', { userId, ttlSec: 60 }), 500, 'account_last_login_update_failed');
-				expect(spies.error).toHaveBeenCalled();
+				// session.handler.ts logs its own strings; only index.ts passes the HttpError itself.
+				expect(spies.error).toHaveBeenCalledWith(expect.objectContaining({ name: 'InternalServerError', status: 500 }));
 				expect(spies.warn).not.toHaveBeenCalled();
 			} finally {
 				spies.error.mockRestore();
 				spies.warn.mockRestore();
 				await env.ACCOUNTS_DB.prepare(`DROP TRIGGER IF EXISTS fail_last_login_update`).run();
+			}
+		});
+
+		it('logs console.error when SessionsDO fails with 5xx during validate (API still returns 401)', async () => {
+			const { sessionId } = await createSession({ ttlSec: 3600 });
+			const stub = getSessionStub(sessionId);
+			await runInDurableObject(stub, async (_instance, state) => {
+				vi.spyOn(state.storage, 'put').mockRejectedValue(new Error('forced storage failure'));
+			});
+			const spies = spyConsole();
+			try {
+				const { response, payload } = await validateSession(sessionId);
+				expect(response.status).toBe(401);
+				expect(payload).toMatchObject({ error: { errorType: 'internal_server_error' } });
+				expect(spies.error).toHaveBeenCalledWith('Session DO validate failed', 500, 'internal_server_error');
+			} finally {
+				await runInDurableObject(stub, async (_instance, state) => {
+					vi.mocked(state.storage.put).mockRestore();
+				});
+				spies.error.mockRestore();
+				spies.warn.mockRestore();
 			}
 		});
 
