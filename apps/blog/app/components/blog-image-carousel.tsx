@@ -6,6 +6,11 @@ export interface BlogImageCarouselProps {
   images: BlogImageProps[];
 }
 
+// Only the current slide and the next one are mounted, so the other slides do not fetch their images.
+function shouldLoadSlide(index: number, currentIndex: number, length: number) {
+  return index === currentIndex || index === (currentIndex + 1) % length;
+}
+
 export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [touchStart, setTouchStart] = useState(0);
@@ -113,7 +118,9 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
           >
             {images.map((image, index) => (
               <div key={index} className="min-w-full flex items-center justify-center  max-h-[700px]">
-                <BlogImage {...image} selectNone={true} hideShadow={true} />
+                {shouldLoadSlide(index, currentIndex, images.length) ? (
+                  <BlogImage {...image} selectNone={true} hideShadow={true} />
+                ) : null}
               </div>
             ))}
           </div>
