@@ -1,5 +1,10 @@
 export default {
   images: {
-    domains: ["blog-images.dan-dev.me"],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "blog-images.dan-dev.me",
+      },
+    ],
   },
 };
