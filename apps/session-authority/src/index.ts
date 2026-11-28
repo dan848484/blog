@@ -90,8 +90,11 @@ export default {
 			const authContext = await authenticateAndAuthorize(request, env, url.pathname, url.search);
 			return await route.handler(request, env, authContext.rawBody, route.params ?? {});
 		} catch (error) {
+			// Path only: the query string is never logged.
+			const path = new URL(request.url).pathname;
 			if (error instanceof SyntaxError) {
-				console.warn('Request rejected', request.method, 400, 'invalid_json_body');
+				// Fixed message: SyntaxError.message can echo a fragment of the request body.
+				console.warn('Request rejected', { method: request.method, path, status: 400, errorType: 'invalid_json_body', message: 'Invalid JSON body' });
 				return new Response(JSON.stringify({ error: { errorType: 'internal_server_error', message: 'Invalid JSON body' } }, null, 2), {
 					status: 400,
 					headers: jsonHeaders,
@@ -100,11 +103,11 @@ export default {
 
 			if (error instanceof HttpError) {
 				// Only 5xx is a real failure; 4xx rejections are expected traffic and must not count as errors.
-				// Log method/status/errorType only: never the message, headers, signature, cookie, or token.
+				// Never log headers, signature, cookie, token, or the request body.
 				if (error.status >= 500) {
 					console.error(error);
 				} else {
-					console.warn('Request rejected', request.method, error.status, error.errorType);
+					console.warn('Request rejected', { method: request.method, path, status: error.status, errorType: error.errorType, message: error.message });
 				}
 				return new Response(JSON.stringify({ error: { errorType: error.errorType, message: error.message } }, null, 2), {
 					status: error.status,
