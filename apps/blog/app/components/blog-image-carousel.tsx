@@ -1,16 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BlogImage, BlogImageProps } from "./blog-image";
 
 export interface BlogImageCarouselProps {
   images: BlogImageProps[];
 }
 
-// The current slide and its neighbours (wrapping at the ends) are mounted, plus every slide shown before,
-// so going back neither refetches nor replays the fade-in. The other slides do not fetch their images.
-function shouldLoadSlide(index: number, currentIndex: number, length: number, visited: number[]) {
+// Until the user interacts, only the current slide and its neighbours (wrapping at the ends) are mounted,
+// to keep the initial page load light. After any interaction every slide is mounted, so the slide animation
+// never crosses an unmounted (blank) slide.
+function shouldLoadSlide(index: number, currentIndex: number, length: number, interacted: boolean) {
   return (
-    visited.includes(index) ||
+    interacted ||
     index === currentIndex ||
     index === (currentIndex + 1) % length ||
     index === (currentIndex - 1 + length) % length
@@ -19,7 +20,7 @@ function shouldLoadSlide(index: number, currentIndex: number, length: number, vi
 
 export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [visited, setVisited] = useState<number[]>([0]);
+  const [interacted, setInteracted] = useState(false);
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
   const [mouseStart, setMouseStart] = useState(0);
@@ -28,19 +29,18 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
 
   const minSwipeDistance = 50;
 
-  useEffect(() => {
-    setVisited((prev) => (prev.includes(currentIndex) ? prev : [...prev, currentIndex]));
-  }, [currentIndex]);
-
   const goToPrevious = () => {
+    setInteracted(true);
     setCurrentIndex((prevIndex) => (prevIndex === 0 ? images.length - 1 : prevIndex - 1));
   };
 
   const goToNext = () => {
+    setInteracted(true);
     setCurrentIndex((prevIndex) => (prevIndex === images.length - 1 ? 0 : prevIndex + 1));
   };
 
   const goToSlide = (index: number) => {
+    setInteracted(true);
     setCurrentIndex(index);
   };
 
@@ -129,7 +129,7 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
           >
             {images.map((image, index) => (
               <div key={index} className="min-w-full flex items-center justify-center  max-h-[700px]">
-                {shouldLoadSlide(index, currentIndex, images.length, visited) ? (
+                {shouldLoadSlide(index, currentIndex, images.length, interacted) ? (
                   <BlogImage {...image} selectNone={true} hideShadow={true} />
                 ) : null}
               </div>
