@@ -1,26 +1,39 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BlogImage, BlogImageProps } from "./blog-image";
 
 export interface BlogImageCarouselProps {
   images: BlogImageProps[];
 }
 
-// Until the user interacts, only the current slide and its neighbours (wrapping at the ends) are mounted,
-// to keep the initial page load light. After any interaction every slide is mounted, so the slide animation
-// never crosses an unmounted (blank) slide.
-function shouldLoadSlide(index: number, currentIndex: number, length: number, interacted: boolean) {
+// Initially only the current slide and its neighbours (wrapping at the ends) are mounted, to keep the initial
+// page load light. Once the page has finished loading, the remaining slides are mounted and fetched in the
+// background, so they are ready by the time the user navigates. If the user interacts before that, every slide is
+// mounted immediately so the slide animation never crosses an unmounted (blank) slide.
+// Known trade-off: if the user jumps far away before the background load finishes, the loading placeholder of the
+// slides crossed by the animation may be visible. This is accepted.
+function shouldLoadSlide(index: number, currentIndex: number, length: number, mountAll: boolean) {
   return (
-    interacted ||
+    mountAll ||
     index === currentIndex ||
     index === (currentIndex + 1) % length ||
     index === (currentIndex - 1 + length) % length
   );
 }
 
+function runWhenIdle(callback: () => void) {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(callback);
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(callback, 200);
+  return () => window.clearTimeout(id);
+}
+
 export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [interacted, setInteracted] = useState(false);
+  const [backgroundLoadStarted, setBackgroundLoadStarted] = useState(false);
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
   const [mouseStart, setMouseStart] = useState(0);
@@ -28,6 +41,23 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [isDragging, setIsDragging] = useState(false);
 
   const minSwipeDistance = 50;
+  const mountAll = interacted || backgroundLoadStarted;
+
+  useEffect(() => {
+    let cancelIdle = () => {};
+    const start = () => {
+      cancelIdle = runWhenIdle(() => setBackgroundLoadStarted(true));
+    };
+    if (document.readyState === "complete") {
+      start();
+    } else {
+      window.addEventListener("load", start, { once: true });
+    }
+    return () => {
+      window.removeEventListener("load", start);
+      cancelIdle();
+    };
+  }, []);
 
   const goToPrevious = () => {
     setInteracted(true);
@@ -129,8 +159,13 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
           >
             {images.map((image, index) => (
               <div key={index} className="min-w-full flex items-center justify-center  max-h-[700px]">
-                {shouldLoadSlide(index, currentIndex, images.length, interacted) ? (
-                  <BlogImage {...image} selectNone={true} hideShadow={true} />
+                {shouldLoadSlide(index, currentIndex, images.length, mountAll) ? (
+                  <BlogImage
+                    {...image}
+                    selectNone={true}
+                    hideShadow={true}
+                    loading={mountAll ? "eager" : undefined}
+                  />
                 ) : null}
               </div>
             ))}

@@ -11,6 +11,7 @@ export interface BlogImageProps {
   selectNone?: boolean;
   hideShadow?: boolean;
   priority?: boolean;
+  loading?: "lazy" | "eager";
 }
 
 const DEFAULT_IMAGE_WIDTH = 3020;
@@ -35,7 +36,7 @@ function normalizeDimension(
 }
 
 export function BlogImage(props: BlogImageProps) {
-  const { src, alt, width, height, caption, selectNone, hideShadow, priority = false } = props;
+  const { src, alt, width, height, caption, selectNone, hideShadow, priority = false, loading } = props;
   const [loaded, setLoaded] = useState(false);
   const normalizedWidth = normalizeDimension(width, DEFAULT_IMAGE_WIDTH, "width", src);
   const normalizedHeight = normalizeDimension(height, DEFAULT_IMAGE_HEIGHT, "height", src);
@@ -66,6 +67,7 @@ export function BlogImage(props: BlogImageProps) {
             }
             onLoad={() => setLoaded(true)}
             priority={priority}
+            loading={priority ? undefined : loading}
           />
         </div>
       </div>
