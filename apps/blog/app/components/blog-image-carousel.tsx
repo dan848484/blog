@@ -6,13 +6,20 @@ export interface BlogImageCarouselProps {
   images: BlogImageProps[];
 }
 
-// Only the current slide and the next one are mounted, so the other slides do not fetch their images.
-function shouldLoadSlide(index: number, currentIndex: number, length: number) {
-  return index === currentIndex || index === (currentIndex + 1) % length;
+// The current slide and its neighbours (wrapping at the ends) are mounted, plus every slide shown before,
+// so going back neither refetches nor replays the fade-in. The other slides do not fetch their images.
+function shouldLoadSlide(index: number, currentIndex: number, length: number, visited: number[]) {
+  return (
+    visited.includes(index) ||
+    index === currentIndex ||
+    index === (currentIndex + 1) % length ||
+    index === (currentIndex - 1 + length) % length
+  );
 }
 
 export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [visited, setVisited] = useState<number[]>([0]);
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
   const [mouseStart, setMouseStart] = useState(0);
@@ -20,6 +27,10 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   const [isDragging, setIsDragging] = useState(false);
 
   const minSwipeDistance = 50;
+
+  useEffect(() => {
+    setVisited((prev) => (prev.includes(currentIndex) ? prev : [...prev, currentIndex]));
+  }, [currentIndex]);
 
   const goToPrevious = () => {
     setCurrentIndex((prevIndex) => (prevIndex === 0 ? images.length - 1 : prevIndex - 1));
@@ -118,7 +129,7 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
           >
             {images.map((image, index) => (
               <div key={index} className="min-w-full flex items-center justify-center  max-h-[700px]">
-                {shouldLoadSlide(index, currentIndex, images.length) ? (
+                {shouldLoadSlide(index, currentIndex, images.length, visited) ? (
                   <BlogImage {...image} selectNone={true} hideShadow={true} />
                 ) : null}
               </div>
