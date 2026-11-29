@@ -39,7 +39,7 @@ Related documents:
 9. Start on the Workers Free plan. Move to Paid ($5/month) only when CPU limit errors (`Exceeded CPU`) actually appear in stage 2 or later. The `/og` route (`next/og` with wasm) is the most likely CPU consumer, so it is measured first. Both the script size limit (64 MiB before compression on Free and Paid) and the 10 ms CPU limit on Free come from https://developers.cloudflare.com/workers/platform/limits/ (updated 2026-11-19, as reported on 2026-11-23).
 10. Deploys follow branches: a merge to `main` deploys prod (`blog`) by CI with no approval gate, as `session-authority` does today; a merge to `develop` deploys dev (`blog-dev`) by CI. This is a hobby project, so a failed deploy is fixed with `wrangler rollback` rather than prevented by a gate.
 11. PR previews (stage 3) are wanted. They are built from `blog-dev` (`wrangler versions upload --env dev`), so they use `session-authority-dev` and D1 `accounts-dev` and cannot touch production data.
-12. Login is not supported on dev or previews. Only one Yahoo! ID callback (production) is registered; adding another needs extra setup on the Yahoo! side (phone number verification) and is not worth it now. The first full login test is on production right after the stage 4 cutover, with a route removal as the rollback.
+12. Login works on dev (`blog-dev`) but not on PR previews or on the `workers.dev` hostname of the prod `blog`. Dev uses the same Yahoo! ID application as production, and the owner registers one extra callback, `https://blog-dev.fujidan8464.workers.dev/api/auth/callback`, with Yahoo! (phone number verification is needed, so it is done once). Dev login needs `session-authority-dev` deployed and the `blog-dev` Secrets `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET`. PR previews (`pr-<n>-blog-dev...`) cannot log in: the callback is fixed to the `blog-dev` host and the login cookies are host-only, so the login would not complete on a preview host. The prod `blog` on `workers.dev` does not log in either, because its callback is the `www` one. The first full login test of the prod Worker is on production right after the stage 4 cutover, with a route removal as the rollback.
 13. Cloudflare Access uses one-time PIN to the owner's email as the identity provider. Whether Zero Trust is already enabled on the account is **Not verified** and is checked at the start of stage 2.
 
 ### Migration plan
@@ -49,8 +49,8 @@ Each stage is independently reversible until stage 6. Stage N+1 does not start u
 | # | Stage | What happens | Exit criteria | Rollback |
 | --- | --- | --- | --- | --- |
 | 0 | Next 16 on Vercel (prerequisite) | PR #33 merged and running on Vercel. | Production on Next 16 / React 19; login, post pages and OG image (`/og`) work. No waiting period. | Vercel Instant Rollback to the previous deployment (seconds). |
-| 1 | vinext compatibility | Run `vinext check` on the Next 16 code and fix or accept each reported item (see "vinext check result"). Add `apps/blog/wrangler.jsonc`, vinext config, `vars`. Remove `@vercel/analytics` and `@vercel/speed-insights`. Set images to `unoptimized`. Add the `www` redirect (see "`www` redirect in the Worker"). | `vinext build` succeeds. A request to `wrangler dev` with `Host: www.dan-dev.me` returns 301 to `https://dan-dev.me` with the same path and query; requests with any other host are not redirected. `wrangler dev` renders every route that does not need a login (post pages, index, `/og`, RSS/sitemap if present) and the output matches the Vercel build. `GET /api/auth/login` reaches the handler and returns a redirect to the Yahoo! ID authorization endpoint with the configured `YAHOO_REDIRECT_URI`; the login is **not** completed here, because no callback URL is registered for local or `workers.dev` hosts (the code uses the configured `YAHOO_REDIRECT_URI`). Completing a login is verified on production in stage 4. No change to production. | Nothing deployed yet; revert the PR. |
-| 2 | Worker on `workers.dev` with Access | Deploy the dev Worker (`blog-dev`) and the prod Worker (`blog`) on `workers.dev`. Apply Access as follows (see "Where Access applies"): `blog-dev` is protected at Worker level (all traffic); `blog` is protected only on its `workers.dev` hostname (hostname-based application) and on its preview URLs (`preview_worker` destination). Do **not** apply Worker-level "all traffic" Access to `blog`, and do not enable account-level "Protect all Workers" with all traffic. Register prod secrets. Enable Web Analytics. | Every page returns the same HTML as Vercel (spot-check list in the PR). The HTTPS + HMAC call from the Worker to `session-authority` works (today's mechanism, unchanged; whether a Worker can fetch another Worker's `workers.dev` URL in the same account is **Not verified**, so this is tested here). CPU time per request is measured (Workers observability) and is below the Free limit. The Web Analytics beacon appears (or the manual snippet is added). Unauthenticated requests to the `blog` and `blog-dev` `workers.dev` hostnames and to a preview URL are blocked by Access. Login is not tested in this stage (no registered callback). | `wrangler rollback` for a bad version; or disable the `workers.dev` route. Production traffic is untouched. |
+| 1 | vinext compatibility | Run `vinext check` on the Next 16 code and fix or accept each reported item (see "vinext check result"). Add `apps/blog/wrangler.jsonc`, vinext config, `vars`. Remove `@vercel/analytics` and `@vercel/speed-insights`. Set images to `unoptimized`. Add the `www` redirect (see "`www` redirect in the Worker"). | `vinext build` succeeds. A request to `wrangler dev` with `Host: www.dan-dev.me` returns 301 to `https://dan-dev.me` with the same path and query; requests with any other host are not redirected. `wrangler dev` renders every route that does not need a login (post pages, index, `/og`, RSS/sitemap if present) and the output matches the Vercel build. `GET /api/auth/login` reaches the handler and returns a redirect to the Yahoo! ID authorization endpoint with the configured `YAHOO_REDIRECT_URI`; the login is **not** completed here, because no callback URL is registered for local hosts (the code uses the configured `YAHOO_REDIRECT_URI`). Login on `blog-dev` is tested in stage 2. Completing a login is verified on production in stage 4. No change to production. | Nothing deployed yet; revert the PR. |
+| 2 | Worker on `workers.dev` with Access | Deploy the dev Worker (`blog-dev`) and the prod Worker (`blog`) on `workers.dev`. Apply Access as follows (see "Where Access applies"): `blog-dev` is protected at Worker level (all traffic); `blog` is protected only on its `workers.dev` hostname (hostname-based application) and on its preview URLs (`preview_worker` destination). Do **not** apply Worker-level "all traffic" Access to `blog`, and do not enable account-level "Protect all Workers" with all traffic. Register prod secrets. Enable Web Analytics. | Every page returns the same HTML as Vercel (spot-check list in the PR). The HTTPS + HMAC call from the Worker to `session-authority` works (today's mechanism, unchanged; whether a Worker can fetch another Worker's `workers.dev` URL in the same account is **Not verified**, so this is tested here). CPU time per request is measured (Workers observability) and is below the Free limit. The Web Analytics beacon appears (or the manual snippet is added). Unauthenticated requests to the `blog` and `blog-dev` `workers.dev` hostnames and to a preview URL are blocked by Access. Login is tested on `blog-dev` only (callback `https://blog-dev.fujidan8464.workers.dev/api/auth/callback`, registered by the owner; needs `session-authority-dev` and the `blog-dev` Secrets `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET`). It is not tested on the prod `blog` `workers.dev` hostname (its callback is the `www` one) or on preview URLs. | `wrangler rollback` for a bad version; or disable the `workers.dev` route. Production traffic is untouched. |
 | 3 | PR previews | GitHub Actions workflow runs `wrangler versions upload` per PR and comments the Version URL. | A test PR gets a working, Access-protected preview URL; unauthenticated requests are blocked. | Delete the workflow. |
 | 4 | Cutover by route | Add the routes `dan-dev.me/*` and `www.dan-dev.me/*` to the prod `blog` Worker in `apps/blog/wrangler.jsonc`. DNS is unchanged (the Vercel apex `A` record and `www` `CNAME` stay, still proxied), so all traffic for both hostnames reaches the Worker and none reaches Vercel. The Worker serves the apex and answers `www` with a 301 to the apex. | `www.dan-dev.me/any/path?q=1` returns 301 to `https://dan-dev.me/any/path?q=1`. No obvious 5xx or `Exceeded CPU` errors right after the cutover (otherwise roll back, or go Paid for CPU errors). The owner completes a Yahoo! ID login on `https://dan-dev.me` right after the routes are added (the first full login test of the Worker; roll back if it fails). No waiting period: stage 5 can follow as soon as these checks pass. **Access does not apply to the public hostname**: from a logged-out client (a private window, and `curl -sI https://dan-dev.me/` with no cookies) the response is the site itself (HTTP 200, no redirect to `*.cloudflareaccess.com`), `curl -sI https://www.dan-dev.me/` returns the 301 to the apex (not an Access redirect), and the Zero Trust application list contains no Worker-level (`worker` / `all_workers`) application covering `blog` and no `dan-dev.me` hostname application. The same check is repeated after stage 5. Vercel is still deployed and idle. | Remove both routes (dashboard/API for speed). Traffic for both hostnames returns to Vercel in tens of seconds. Whether `wrangler deploy` deletes routes that were removed from the config is **Not verified** (test it once in stage 2 or 3 on `blog-dev`); reconcile the config afterwards. |
 | 5 | Custom Domains | Replace both routes with Custom Domains on `dan-dev.me` and `www.dan-dev.me` (`"custom_domain": true` in `apps/blog/wrangler.jsonc`). Delete the Vercel apex `A` record and `www` `CNAME` in the same maintenance step. The `www` redirect stays in the Worker. | `dan-dev.me` and `www.dan-dev.me` are served as Custom Domains; the `www` 301 still works; the logged-out Access check from stage 4 passes again. | Re-create the Vercel DNS records (`A` for apex, `CNAME` for `www`) and remove the Custom Domains; or re-create the records and the stage 4 routes to return to stage 4. Minutes (records are proxied). Vercel project must still exist, so it is not deleted in this stage. |
@@ -64,7 +64,7 @@ Notes on stage 5, from the official documentation (verified 2026-11-24):
 
 ### `www` redirect in the Worker
 
-The redirect is application code in `apps/blog`, not a zone Redirect Rule. When the request host is `www.dan-dev.me`, the Worker returns 301 with `Location: https://dan-dev.me` + the original path and query. The preferred place is Next.js middleware (`apps/blog/middleware.ts`), for example:
+The redirect is application code in `apps/blog`, not a zone Redirect Rule. When the request host is `www.dan-dev.me`, the Worker returns 301 with `Location: https://dan-dev.me` + the original path and query. It lives in `apps/blog/proxy.ts` (Next.js 16's name for middleware, supported by vinext), for example:
 
 ```ts
 if (request.nextUrl.hostname === "www.dan-dev.me") {
@@ -74,7 +74,7 @@ if (request.nextUrl.hostname === "www.dan-dev.me") {
 }
 ```
 
-Whether vinext runs Next.js middleware for every request on Workers is **Not verified** (`vinext check` has not been run). If it does not, the same check goes in the Worker entry before the request is handed to vinext. Either way, stage 1 tests it.
+Verified in stage 1 with `wrangler dev` on the built Worker: `Host: www.dan-dev.me` returns 301 to the apex with path and query kept.
 
 Why the Worker and not a Redirect Rule:
 
@@ -85,15 +85,16 @@ Why the Worker and not a Redirect Rule:
 
 ### vinext check result
 
-**Not run.** The command `npx vinext check` in the Next 16 worktree (`~/.herdr/worktrees/blog/chore-next16-upgrade`) was blocked by the permission classifier in the session that wrote this document, so no result exists. This document does not guess one.
+Run on 2026-11-29 with `vinext@1.4.7` on `main` after PR #33 (Next 16.4.6): **97% compatible, 15 supported, 1 partial, 0 issues.** The only partial item is `images` (no resizing without an optimizer), which matches decision 5 (`unoptimized`).
 
-What was checked instead:
+Findings from setting up stage 1 that the check did not report:
 
-- `git status` in the Next 16 worktree was clean before the attempt, and nothing was changed there.
-- The `vinext@1.4.6` npm tarball (`latest` dist-tag on 2026-11-24) contains no file-write calls in `dist/check.js` (grep for `writeFile`, `writeFileSync`, `mkdirSync`). That is a source reading, not a run.
-- The vinext README describes `vinext check` as a scan for compatibility issues (https://github.com/cloudflare/vinext, 2026-11-24).
-
-To fill this section: run `cd apps/blog && npx vinext check` in a Next 16 checkout, confirm `git status` is clean afterwards, and paste the output here. Stage 1 cannot finish without it. If many items fail, the fallback is OpenNext (`@opennextjs/cloudflare`), which also needs Next 16 (already satisfied).
+- `app/blog/utils.ts` read the MDX posts with `fs` at request time. Workers have no real filesystem, so `scripts/generate-posts.mjs` now bundles the posts into `app/blog/posts.generated.ts` (gitignored) before every `dev`/`build`, for both Next.js and vinext.
+- vinext's default Cloudflare setup is now the `cf` CLI with `cloudflare.config.ts`; Wrangler is its "legacy" path. This project keeps Wrangler (`vinext init --legacy-wrangler-cloudflare-init`) so that `wrangler.jsonc`, `wrangler versions upload --preview-alias` and the `AGENTS.md` dry-run rule stay as designed. The build writes the deployable config to `apps/blog/dist/server/wrangler.json`; the Wrangler environment is chosen at build time with `CLOUDFLARE_ENV` (`dev` for `blog-dev`, empty for prod).
+- `@cloudflare/vite-plugin@1` needs `wrangler@^4.168.0`, so `apps/blog` pins a newer Wrangler than the workspace root.
+- `compatibility_flags` are `nodejs_compat` (populates `process.env` from vars and secrets) and `global_fetch_strictly_public` (so the Worker can fetch `session-authority` on `workers.dev` in the same account; still tested in stage 2).
+- Next.js 16 middleware is `proxy.ts`; vinext supports it, so the `www` redirect lives in `apps/blog/proxy.ts`.
+- The account has only the prod `session-authority` Worker; `session-authority-dev` is not deployed, so `blog-dev` and previews cannot call it until it is.
 
 ### Operations that touch production
 
@@ -111,7 +112,14 @@ To fill this section: run `cd apps/blog && npx vinext check` in a Next 16 checko
 | P8 | Remove domains from the Vercel project; delete the project | 6 | Owner | After stage 5 works | Domains: re-add. Project: not reversible |
 | P9 | Normal prod deploys of `blog` after stage 5 | 5+ | CI on merge to `main` (decision 10) | Per merge | `wrangler rollback` |
 
-The Yahoo! ID callback (`https://dan-dev.me/api/auth/callback`) does not change, because the production hostname does not change.
+The Yahoo! ID callback registered with Yahoo! (and used by Vercel today) is `https://www.dan-dev.me/api/auth/callback`, on the `www` host. Vercel redirects the apex to `www` with 307, so `www` is the real production host today. Changing the registration needs phone number verification, so it is not changed: `YAHOO_REDIRECT_URI` in `apps/blog/wrangler.jsonc` stays on `www` (prod and `env.dev`). After the cutover the flow is expected to be (to be verified on production in stage 4):
+
+1. Login starts on `dan-dev.me`; `/api/auth/login` sets the state, nonce and code verifier cookies on the apex (host-only, `path=/api/auth`).
+2. Yahoo! redirects to `www.dan-dev.me/api/auth/callback?code=...&state=...`.
+3. `proxy.ts` answers with 301 to `https://dan-dev.me/api/auth/callback` with the same query.
+4. The callback completes on `dan-dev.me`, where the cookies are sent. The token exchange uses `YAHOO_REDIRECT_URI` from `vars` (the `www` value), which matches the authorization request. The session cookie is set on the apex.
+
+The callback code does not compare the request host with `YAHOO_REDIRECT_URI`, so this flow needs no code change.
 
 ### Infrastructure as Code policy
 
@@ -172,7 +180,7 @@ With the `www` redirect in the Worker, Terraform would manage only the Access ap
 | `SESSION_AUTHORITY_ORIGIN` | Same value as on Vercel today (not visible to this document; **Not verified**) | The `session-authority-dev` URL (**Not verified**) | Same as dev |
 | Images | `blog-images.dan-dev.me` (R2), `unoptimized` | Same host | Same host |
 | Cloudflare Access | No on `dan-dev.me` and `www`. Yes on `blog.<account-subdomain>.workers.dev` (hostname-based) and on `blog` preview URLs (`preview_worker`) | Yes, owner only, Worker level (all traffic) | Yes, owner only (preview URLs, shared preview policy) |
-| Yahoo! ID login | Yes (callback `https://dan-dev.me/api/auth/callback`); first verified in stage 4 | Not supported initially (no registered callback) | Not supported |
+| Yahoo! ID login | Yes (callback `https://www.dan-dev.me/api/auth/callback`, registered with Yahoo!; the Worker redirects it to the apex and the login completes there, see "Operations that touch production"); first verified in stage 4 | Yes, on `blog-dev` only (callback `https://blog-dev.fujidan8464.workers.dev/api/auth/callback`, same Yahoo! application, registered by the owner; needs `session-authority-dev` and the `blog-dev` Secrets `YAHOO_CLIENT_ID` / `YAHOO_CLIENT_SECRET`) | Not supported (callback fixed to the `blog-dev` host, host-only login cookies) |
 | Web Analytics | Yes | No | No |
 | Stage 2+ secrets | `wrangler secret` on `blog` | `wrangler secret --env dev` | Inherited from `blog-dev` |
 
@@ -216,10 +224,10 @@ Stage 4 and stage 5 exit criteria include a logged-out check that the public hos
 
 ### Harder
 
-- vinext re-implements Next.js APIs. Behavior differences are possible; `vinext check` and stage 2 comparisons are the safeguards. The check has not been run yet.
+- vinext re-implements Next.js APIs. Behavior differences are possible; `vinext check` (97%, see above) and stage 2 comparisons are the safeguards.
 - Access applications and Web Analytics are dashboard settings, not code. Changes to them are not reviewed as diffs and must be recorded in this document by hand.
 - `www` requests are Worker invocations (small cost) instead of being answered by a zone Redirect Rule.
-- PR previews do not log in (no Yahoo callback registered), so login changes are verified on prod after merge or locally. A preview-only OAuth callback would need a second Yahoo! ID application (**Not verified** whether Yahoo allows more than one).
+- PR previews do not log in (the callback is fixed to the `blog-dev` host and the login cookies are host-only), so login changes are verified on `blog-dev` after merge to `develop`, or on prod after merge to `main`. A preview-only OAuth callback would need a second Yahoo! ID application (**Not verified** whether Yahoo allows more than one).
 - Free-plan CPU limit (10 ms/request) may force Paid. This is tolerable because it is a $5/month switch, but it is measured in stage 2 and stage 4 rather than assumed.
 - Removing Vercel Analytics and Speed Insights loses their historical data and Web Vitals reporting until Web Analytics is confirmed to provide equivalent data.
 
