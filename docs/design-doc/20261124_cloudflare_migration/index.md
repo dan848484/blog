@@ -16,7 +16,7 @@ Current state (checked 2026-11-23 against the Cloudflare API and `curl`, not re-
 - `https://dan-dev.me` returns `Cache-Control: public, max-age=0, must-revalidate` (no `no-transform`).
 - `apps/blog` depends on `@vercel/analytics`, `@vercel/speed-insights` and `next/image` with `images.domains: ["blog-images.dan-dev.me"]`. Its environment variables live in Vercel (names only: `SESSION_AUTHORITY_*`, `SESSION_TTL_SEC`, `YAHOO_*`).
 - The Next 16 / React 19 upgrade is done in PR #33 (branch `chore/next16-upgrade`, `next ^16.4.6`, `react ^19.3.1`). **This document treats it as already merged.**
-- `session-authority` has the default (dev) environment named `session-authority-dev` with D1 `accounts-dev`, and `env.prod` named `session-authority` with `accounts-prod-db`. `env.stg` still exists in `apps/session-authority/wrangler.jsonc` with a placeholder D1 ID; no stg resources exist.
+- `session-authority` has the default (dev) environment named `session-authority-dev` with D1 `accounts-dev`, and `env.prod` named `session-authority` with `accounts-prod-db`. `env.stg` still exists in `apps/session-authority/wrangler.jsonc` with a placeholder D1 ID; no stg resources exist. It is removed (see decision 3).
 
 Related documents:
 
@@ -30,13 +30,17 @@ Related documents:
 
 1. Move `apps/blog` to Cloudflare Workers with **vinext**, after upgrading to Next 16 / React 19 on Vercel.
 2. Infrastructure is Cloudflare only. The backend is TypeScript on Workers + Durable Objects + D1 (no Kotlin, no Containers).
-3. Only **prod** and **dev** environments. No stg. Keep `session-authority-dev` and D1 `accounts-dev`.
+3. Only **prod** and **dev** environments. No stg. Keep `session-authority-dev` and D1 `accounts-dev`. The leftover stg configuration (`env.stg` in `apps/session-authority/wrangler.jsonc` and `db/wrangler.jsonc`, the `db:accounts:*:stg` scripts in `package.json`, and the `stg` mention in the D1 rule of `AGENTS.md`) is deleted in a separate PR.
 4. PR previews are built by GitHub Actions (`wrangler versions upload`). Previews and dev are visible only to the owner through Cloudflare Access.
 5. Images start as `unoptimized`.
 6. Environment variables move to `vars` in `wrangler.jsonc`. Secrets stay as `wrangler secret`.
 7. Analytics: Cloudflare Web Analytics.
 8. `www.dan-dev.me` redirects to `dan-dev.me` with 301, from the cutover (stage 4) onward. The `blog` Worker issues the redirect itself; no zone Redirect Rule is used (see "Infrastructure as Code policy").
-9. Start on the Workers Free plan. Move to Paid ($5/month) if the 10 ms CPU limit per request is hit.
+9. Start on the Workers Free plan. Move to Paid ($5/month) only when CPU limit errors (`Exceeded CPU`) actually appear in stage 2 or later. The `/og` route (`next/og` with wasm) is the most likely CPU consumer, so it is measured first. Both the script size limit (64 MiB before compression on Free and Paid) and the 10 ms CPU limit on Free come from https://developers.cloudflare.com/workers/platform/limits/ (updated 2026-11-19, as reported on 2026-11-23).
+10. Deploys follow branches: a merge to `main` deploys prod (`blog`) by CI with no approval gate, as `session-authority` does today; a merge to `develop` deploys dev (`blog-dev`) by CI. This is a hobby project, so a failed deploy is fixed with `wrangler rollback` rather than prevented by a gate.
+11. PR previews (stage 3) are wanted. They are built from `blog-dev` (`wrangler versions upload --env dev`), so they use `session-authority-dev` and D1 `accounts-dev` and cannot touch production data.
+12. Login is not supported on dev or previews. Only one Yahoo! ID callback (production) is registered; adding another needs extra setup on the Yahoo! side (phone number verification) and is not worth it now. The first full login test is on production right after the stage 4 cutover, with a route removal as the rollback.
+13. Cloudflare Access uses one-time PIN to the owner's email as the identity provider. Whether Zero Trust is already enabled on the account is **Not verified** and is checked at the start of stage 2.
 
 ### Migration plan
 
@@ -105,7 +109,7 @@ To fill this section: run `cd apps/blog && npx vinext check` in a Next 16 checko
 | P6 | Add routes `dan-dev.me/*` and `www.dan-dev.me/*` to `blog` | 4 | Owner | Stage 4 | Remove routes |
 | P7 | Delete apex `A` record and `www` `CNAME`; add Custom Domains for `dan-dev.me` and `www.dan-dev.me` | 5 | Owner | Stage 5 | Re-create the records, remove the Custom Domains |
 | P8 | Remove domains from the Vercel project; delete the project | 6 | Owner | After stage 5 works | Domains: re-add. Project: not reversible |
-| P9 | Normal prod deploys of `blog` after stage 5 | 5+ | CI, gated by a GitHub Environment approval (see Open Questions) | Per release | `wrangler rollback` |
+| P9 | Normal prod deploys of `blog` after stage 5 | 5+ | CI on merge to `main` (decision 10) | Per merge | `wrangler rollback` |
 
 The Yahoo! ID callback (`https://dan-dev.me/api/auth/callback`) does not change, because the production hostname does not change.
 
@@ -152,7 +156,7 @@ With the `www` redirect in the Worker, Terraform would manage only the Access ap
 - **API tokens** (account-owned tokens, not the Global API key; least privilege):
   - CI deploy token: Workers edit for the specific Workers, plus "Workers Routes Write" on the `dan-dev.me` zone (verified, https://developers.cloudflare.com/workers/authorization/). Custom Domains in stage 5 also create DNS records; whether that needs an extra DNS permission on the token is **Not verified** and is checked before stage 5. Stored as GitHub secrets (the existing deploy workflow already uses `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`). The preview workflow uses a separate token restricted to version upload if the permission model allows it (**Not verified**).
 - **Who runs what**:
-  - `wrangler deploy` to prod: CI after approval, or the owner. `wrangler deploy` without `--env` is never run by a worker (existing `AGENTS.md` rule); `--dry-run` is the only allowed deploy form.
+  - `wrangler deploy` to prod: CI on merge to `main`, or the owner. `wrangler deploy` without `--env` is never run by a worker (existing `AGENTS.md` rule); `--dry-run` is the only allowed deploy form.
   - Dashboard changes (Access, Web Analytics, DNS during rollback): the owner only.
 - **What AI workers may do**: edit `wrangler.jsonc`, app code and workflows; run unit tests and `wrangler deploy --dry-run` for affected environments; open PRs. **They may not** run `wrangler deploy`/`secret`/`rollback` against prod, change DNS or Access by any API, or read secret values.
 - **Drift**: the dashboard stays available for emergencies (for example removing the routes during rollback). Any manual change to a Wrangler-owned resource is followed by a PR that makes `wrangler.jsonc` match.
@@ -161,8 +165,8 @@ With the `www` redirect in the Worker, Terraform would manage only the Access ap
 
 | | prod | dev | PR preview |
 | --- | --- | --- | --- |
-| Worker name | `blog` | `blog-dev` | Version of `blog-dev` (proposed, see Open Questions) |
-| How deployed | CI on push to `main`, approval gate (proposed) | CI on push to `main` | `wrangler versions upload --env dev --preview-alias pr-<n>` per PR (verified command and flag, https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/ ) |
+| Worker name | `blog` | `blog-dev` | Version of `blog-dev` (decision 11) |
+| How deployed | CI on merge to `main` (no approval gate) | CI on merge to `develop` | `wrangler versions upload --env dev --preview-alias pr-<n>` per PR (verified command and flag, https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/ ) |
 | Domain | `dan-dev.me` and `www.dan-dev.me` (routes in stage 4, Custom Domains in stage 5); the Worker redirects `www` to the apex with 301 | `blog-dev.<account-subdomain>.workers.dev` | `pr-<n>-blog-dev.<account-subdomain>.workers.dev` |
 | `session-authority` target | Worker `session-authority` (`--env prod`) with D1 `accounts-prod-db` | Worker `session-authority-dev` with D1 `accounts-dev` | Same as dev (follows from using the `blog-dev` Worker) |
 | `SESSION_AUTHORITY_ORIGIN` | Same value as on Vercel today (not visible to this document; **Not verified**) | The `session-authority-dev` URL (**Not verified**) | Same as dev |
@@ -221,18 +225,6 @@ Stage 4 and stage 5 exit criteria include a logged-out check that the public hos
 
 ## Open Questions
 
-At most five. Each has a recommendation; none blocks stages 0 to 2.
+None. The questions raised in earlier revisions are now decisions 9 to 13 (preview backend and login, production deploys, Access identity provider, Free plan). Terraform adoption was dropped (see "Infrastructure as Code policy").
 
-1. **Which backend do PR previews use?**
-   - Options: (a) build previews from `blog-dev` so they use `session-authority-dev`; (b) build previews from `blog` (production bindings); (c) use the newer `wrangler preview` (isolated environments per branch).
-   - Login on dev and previews is a related decision for the owner: (i) none (default in this document; login is verified on production in stage 4); (ii) register an extra Yahoo! ID callback URL for `blog-dev` (whether Yahoo allows more than one callback or application is **Not verified**). Recommendation: (i).
-   - Recommendation: (a). It is the only option that cannot touch production data without new work. (c) is listed in the docs as the recommended preview workflow but its constraints with vinext and Durable Objects were not checked (**Not verified**).
-2. **Who deploys production, and when?**
-   - Options: (a) CI on every push to `main`, no gate (as `session-authority` does today); (b) CI on push to `main` with a GitHub Environment approval for prod; (c) manual `wrangler deploy` by the owner.
-   - Recommendation: (b). `session-authority` deploys without a gate today, but the blog is the public site and the first production deploys are risky; the gate costs one click. Revisit after stage 6.
-3. **How is the Access identity provider set up, and is Zero Trust already enabled?**
-   - Options: (a) one-time PIN to the owner's email; (b) an existing identity provider (for example Google); (c) Cloudflare account membership only.
-   - Recommendation: (a), because it needs no extra integration. Whether the account has Zero Trust enabled and whether the Free plan limits apply to one user is **Not verified**; check in stage 2 before any cutover work depends on it.
-4. **When do we move off the Free Workers plan?**
-   - Options: (a) only when stage 2 or stage 4 shows CPU limit errors or a p99 above 10 ms; (b) go Paid before stage 4 to avoid the risk; (c) stay Free regardless and optimize.
-   - Recommendation: (a), per the decision already taken. Both the script size limit (64 MiB before compression on Free and Paid) and the 10 ms CPU limit on Free come from https://developers.cloudflare.com/workers/platform/limits/ (updated 2026-11-19, as reported on 2026-11-23, not re-fetched today). The `/og` route (`next/og` with wasm) is the most likely CPU consumer, so it is measured first.
+The remaining unknowns are the **Not verified** items in this document; each one is tied to the stage that checks it.
