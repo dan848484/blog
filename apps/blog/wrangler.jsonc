@@ -22,7 +22,11 @@
   "preview_urls": false,
   "vars": {
     "SESSION_AUTHORITY_ORIGIN": "https://session-authority.fujidan8464.workers.dev",
-    "YAHOO_REDIRECT_URI": "https://dan-dev.me/api/auth/callback"
+    // www, not the apex: the callback registered with Yahoo! (and used by Vercel) is on www. proxy.ts then 301s it to the apex.
+    "YAHOO_REDIRECT_URI": "https://www.dan-dev.me/api/auth/callback",
+    "YAHOO_DISCOVERY_URL": "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration",
+    "YAHOO_AUTHORIZATION_ENDPOINT": "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",
+    "YAHOO_SCOPE": "openid profile email"
   },
   "env": {
     "dev": {
@@ -32,7 +36,10 @@
       "vars": {
         "SESSION_AUTHORITY_ORIGIN": "https://session-authority-dev.fujidan8464.workers.dev",
         // Login is not supported on dev (no registered callback); the value only keeps /api/auth/login working.
-        "YAHOO_REDIRECT_URI": "https://dan-dev.me/api/auth/callback"
+        "YAHOO_REDIRECT_URI": "https://www.dan-dev.me/api/auth/callback",
+        "YAHOO_DISCOVERY_URL": "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration",
+        "YAHOO_AUTHORIZATION_ENDPOINT": "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",
+        "YAHOO_SCOPE": "openid profile email"
       }
     }
   }

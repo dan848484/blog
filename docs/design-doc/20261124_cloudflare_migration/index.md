@@ -112,7 +112,14 @@ Findings from setting up stage 1 that the check did not report:
 | P8 | Remove domains from the Vercel project; delete the project | 6 | Owner | After stage 5 works | Domains: re-add. Project: not reversible |
 | P9 | Normal prod deploys of `blog` after stage 5 | 5+ | CI on merge to `main` (decision 10) | Per merge | `wrangler rollback` |
 
-The Yahoo! ID callback (`https://dan-dev.me/api/auth/callback`) does not change, because the production hostname does not change.
+The Yahoo! ID callback registered with Yahoo! (and used by Vercel today) is `https://www.dan-dev.me/api/auth/callback`, on the `www` host. Vercel redirects the apex to `www` with 307, so `www` is the real production host today. Changing the registration needs phone number verification, so it is not changed: `YAHOO_REDIRECT_URI` in `apps/blog/wrangler.jsonc` stays on `www` (prod and `env.dev`). After the cutover the flow is expected to be (to be verified on production in stage 4):
+
+1. Login starts on `dan-dev.me`; `/api/auth/login` sets the state, nonce and code verifier cookies on the apex (host-only, `path=/api/auth`).
+2. Yahoo! redirects to `www.dan-dev.me/api/auth/callback?code=...&state=...`.
+3. `proxy.ts` answers with 301 to `https://dan-dev.me/api/auth/callback` with the same query.
+4. The callback completes on `dan-dev.me`, where the cookies are sent. The token exchange uses `YAHOO_REDIRECT_URI` from `vars` (the `www` value), which matches the authorization request. The session cookie is set on the apex.
+
+The callback code does not compare the request host with `YAHOO_REDIRECT_URI`, so this flow needs no code change.
 
 ### Infrastructure as Code policy
 
@@ -173,7 +180,7 @@ With the `www` redirect in the Worker, Terraform would manage only the Access ap
 | `SESSION_AUTHORITY_ORIGIN` | Same value as on Vercel today (not visible to this document; **Not verified**) | The `session-authority-dev` URL (**Not verified**) | Same as dev |
 | Images | `blog-images.dan-dev.me` (R2), `unoptimized` | Same host | Same host |
 | Cloudflare Access | No on `dan-dev.me` and `www`. Yes on `blog.<account-subdomain>.workers.dev` (hostname-based) and on `blog` preview URLs (`preview_worker`) | Yes, owner only, Worker level (all traffic) | Yes, owner only (preview URLs, shared preview policy) |
-| Yahoo! ID login | Yes (callback `https://dan-dev.me/api/auth/callback`); first verified in stage 4 | Not supported initially (no registered callback) | Not supported |
+| Yahoo! ID login | Yes (callback `https://www.dan-dev.me/api/auth/callback`, registered with Yahoo!; the Worker redirects it to the apex and the login completes there, see "Operations that touch production"); first verified in stage 4 | Not supported initially (no registered callback) | Not supported |
 | Web Analytics | Yes | No | No |
 | Stage 2+ secrets | `wrangler secret` on `blog` | `wrangler secret --env dev` | Inherited from `blog-dev` |
 
