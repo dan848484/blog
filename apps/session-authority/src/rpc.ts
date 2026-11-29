@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { createAccountHandler, deleteAccountHandler, getAccountHandler, updateAccountHandler } from './handlers/account.handler';
 import { createSessionHandler, logoutSessionHandler, validateSessionHandler } from './handlers/session.handler';
-import { ForbiddenError, HttpError } from './errors';
+import { BadRequestError, ForbiddenError, HttpError } from './errors';
 import type { Account, Env, ErrorType, RouteHandler, RouteParams } from './types';
 
 // Callers that may use a Service Binding. The value comes from `props` in the caller's binding.
@@ -31,6 +31,13 @@ const ALLOWED_CALLERS: Record<RpcMethod, readonly string[]> = {
 	'Accounts.delete': ['blog'],
 };
 
+// Route params reach the handlers as `.trim()` calls, so a non-string would be a 500. Reject it as a 400 first.
+const PARAM_ERROR_TYPES: Record<keyof RouteParams, ErrorType> = {
+	accountId: 'account_id_required',
+	provider: 'provider_required',
+	providerUserId: 'provider_user_id_required',
+};
+
 // Reuses the HTTP handlers: build the body they expect, then unwrap the `{ data }` envelope.
 const callHandler = async <T>(
 	env: Env,
@@ -44,6 +51,11 @@ const callHandler = async <T>(
 	try {
 		if (!ALLOWED_CALLERS[method].includes(caller)) {
 			throw new ForbiddenError('Caller is not allowed', 'auth_client_not_allowed');
+		}
+		for (const [name, value] of Object.entries(params) as [keyof RouteParams, unknown][]) {
+			if (typeof value !== 'string') {
+				throw new BadRequestError(`${name} must be a string`, PARAM_ERROR_TYPES[name]);
+			}
 		}
 		const rawBody = body === undefined ? '' : JSON.stringify(body);
 		const response = await handler(new Request('https://rpc.invalid/'), env, rawBody, params);

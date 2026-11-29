@@ -81,6 +81,18 @@ describe('RPC entrypoints', () => {
 		});
 	});
 
+	describe('non-string arguments', () => {
+		it('returns 400 instead of a 500 for arguments of the wrong type', async () => {
+			const accounts = rpc.RPC_ACCOUNTS_AS_BLOG as unknown as Record<string, (...args: unknown[]) => Promise<RpcResult<unknown>>>;
+			expectFailure(await accounts.getByIdentity(1, 'x'), 400, 'provider_required');
+			expectFailure(await accounts.getByIdentity('yahoo', { a: 1 }), 400, 'provider_user_id_required');
+			expectFailure(await accounts.updateDisplayName(123, 'x'), 400, 'account_id_required');
+			expectFailure(await accounts.updateDisplayName('id', 123), 400, 'display_name_required');
+			expectFailure(await accounts.delete(null), 400, 'account_id_required');
+			expectFailure(await accounts.delete(undefined), 400, 'account_id_required');
+		});
+	});
+
 	describe('Sessions', () => {
 		it('creates, validates and logs out a session', async () => {
 			const { account } = unwrap(await rpc.RPC_ACCOUNTS_AS_BLOG.register('yahoo', 'rpc-session-sub'));
