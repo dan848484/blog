@@ -447,6 +447,129 @@ describe('session-authority integration', () => {
 		});
 	});
 
+	describe('error logging', () => {
+		const spyConsole = () => ({
+			error: vi.spyOn(console, 'error').mockImplementation(() => {}),
+			warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
+		});
+
+		it('logs 4xx HttpError as warn without console.error', async () => {
+			const spies = spyConsole();
+			try {
+				await expectError(await post('/session/unknown', {}), 404, 'unknown_route');
+				await expectError(await get('/session/debug?token=query-secret-123', { clientId: 'ops-tool' }), 405, 'method_not_allowed');
+				await expectError(
+					await post('/session/create', { userId: 'user-1', ttlSec: 60 }, { overrideHeaders: { 'x-signature': '00' } }),
+					401,
+					'auth_invalid_signature',
+				);
+				expect(spies.error).not.toHaveBeenCalled();
+				expect(spies.warn).toHaveBeenCalledTimes(3);
+				expect(spies.warn).toHaveBeenCalledWith('Request rejected', {
+					method: 'POST',
+					path: '/session/unknown',
+					status: 404,
+					errorType: 'unknown_route',
+					message: 'Unknown route',
+				});
+				const logged = JSON.stringify(spies.warn.mock.calls);
+				expect(logged).toContain('"path":"/session/debug"');
+				expect(logged).not.toContain('query-secret-123');
+				expect(logged).not.toContain('"00"');
+				expect(logged).not.toMatch(/x-signature|x-client-id|cookie|authorization/i);
+			} finally {
+				spies.error.mockRestore();
+				spies.warn.mockRestore();
+			}
+		});
+
+		it('logs invalid JSON (400) as warn without console.error', async () => {
+			const spies = spyConsole();
+			try {
+				const rawBody = '{not json';
+				const headers = await createSignedHeaders({ method: 'POST', pathname: '/session/create', rawBody });
+				const response = await SELF.fetch('https://example.com/session/create', { method: 'POST', headers, body: rawBody });
+				expect(response.status).toBe(400);
+				expect(spies.error).not.toHaveBeenCalled();
+				expect(spies.warn).toHaveBeenCalledWith('Request rejected', {
+					method: 'POST',
+					path: '/session/create',
+					status: 400,
+					errorType: 'invalid_json_body',
+					message: 'Invalid JSON body',
+				});
+				expect(JSON.stringify(spies.warn.mock.calls)).not.toContain('not json');
+			} finally {
+				spies.error.mockRestore();
+				spies.warn.mockRestore();
+			}
+		});
+
+		it('logs 5xx HttpError with console.error', async () => {
+			const userId = 'error-logging-5xx';
+			await env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'active')`).bind(userId).run();
+			await env.ACCOUNTS_DB.prepare(
+				`CREATE TRIGGER fail_last_login_update
+				 BEFORE UPDATE OF last_login_at ON users
+				 BEGIN
+				     SELECT RAISE(FAIL, 'forced last login update failure');
+				 END`,
+			).run();
+			const spies = spyConsole();
+			try {
+				await expectError(await post('/session/create', { userId, ttlSec: 60 }), 500, 'account_last_login_update_failed');
+				// session.handler.ts logs its own strings; only index.ts passes the HttpError itself.
+				expect(spies.error).toHaveBeenCalledWith(expect.objectContaining({ name: 'InternalServerError', status: 500 }));
+				expect(spies.warn).not.toHaveBeenCalled();
+			} finally {
+				spies.error.mockRestore();
+				spies.warn.mockRestore();
+				await env.ACCOUNTS_DB.prepare(`DROP TRIGGER IF EXISTS fail_last_login_update`).run();
+			}
+		});
+
+		it('logs console.error when SessionsDO fails with 5xx during validate (API still returns 401)', async () => {
+			const { sessionId } = await createSession({ ttlSec: 3600 });
+			const stub = getSessionStub(sessionId);
+			await runInDurableObject(stub, async (_instance, state) => {
+				vi.spyOn(state.storage, 'put').mockRejectedValue(new Error('forced storage failure'));
+			});
+			const spies = spyConsole();
+			try {
+				const { response, payload } = await validateSession(sessionId);
+				expect(response.status).toBe(401);
+				expect(payload).toMatchObject({ error: { errorType: 'internal_server_error' } });
+				expect(spies.error).toHaveBeenCalledWith('Session DO validate failed', 500, 'internal_server_error');
+			} finally {
+				await runInDurableObject(stub, async (_instance, state) => {
+					vi.mocked(state.storage.put).mockRestore();
+				});
+				spies.error.mockRestore();
+				spies.warn.mockRestore();
+			}
+		});
+
+		it('logs non-HttpError exceptions (500) with console.error', async () => {
+			const userId = 'error-logging-unexpected';
+			await env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'active')`).bind(userId).run();
+			const rawBody = JSON.stringify({ userId, ttlSec: 60 });
+			const headers = await createSignedHeaders({ method: 'POST', pathname: '/session/create', rawBody, nonce: 'error-logging-nonce' });
+			const spies = spyConsole();
+			const randomUuidSpy = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+				throw new Error('unexpected failure');
+			});
+			try {
+				const response = await SELF.fetch('https://example.com/session/create', { method: 'POST', headers, body: rawBody });
+				await expectError(response, 500, 'internal_server_error');
+				expect(spies.error).toHaveBeenCalled();
+			} finally {
+				randomUuidSpy.mockRestore();
+				spies.error.mockRestore();
+				spies.warn.mockRestore();
+			}
+		});
+	});
+
 	describe('unknown routes', () => {
 		it('returns 404 for unknown path', async () => {
 			const response = await post('/session/unknown', {});
