@@ -35,8 +35,8 @@
       "preview_urls": true,
       "vars": {
         "SESSION_AUTHORITY_ORIGIN": "https://session-authority-dev.fujidan8464.workers.dev",
-        // Login is not supported on dev (no registered callback); the value only keeps /api/auth/login working.
-        "YAHOO_REDIRECT_URI": "https://www.dan-dev.me/api/auth/callback",
+        // blog-dev's own callback, registered with Yahoo! (same application as prod). Previews cannot log in.
+        "YAHOO_REDIRECT_URI": "https://blog-dev.fujidan8464.workers.dev/api/auth/callback",
         "YAHOO_DISCOVERY_URL": "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration",
         "YAHOO_AUTHORIZATION_ENDPOINT": "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",
         "YAHOO_SCOPE": "openid profile email"
