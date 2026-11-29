@@ -1,0 +1,19 @@
+{
+	"name": "session-authority",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"deploy": "wrangler deploy --env prod --keep-vars",
+		"dev": "wrangler dev --persist-to ../../db/.wrangler/state",
+		"start": "wrangler dev --persist-to ../../db/.wrangler/state",
+		"cf-typegen": "wrangler types",
+		"test": "vitest run",
+		"test:watch": "vitest"
+	},
+	"devDependencies": {
+		"@cloudflare/vitest-pool-workers": "^0.8.53",
+		"typescript": "^5.5.2",
+		"vitest": "^3.2.4",
+		"wrangler": "^4.60.0"
+	}
+}

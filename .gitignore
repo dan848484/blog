@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # Dependencies
-/node_modules
+**/node_modules
 
 # Misc
 .DS_Store
@@ -14,10 +14,12 @@
 /yarn-error.log*
 
 # Local ENV files
-/.env*.local
+**/.env*.local
 
 .vercel
 
-.next/
+**/.next/
+*.tsbuildinfo
 
-.wrangler/
+**/.wrangler/
+repomix-output.xml

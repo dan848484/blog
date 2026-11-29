@@ -1,42 +1,14 @@
-# Portfolio Blog Starter
+# Blog
 
-This is a porfolio site template complete with a blog. Includes:
+This is my blog where I share my thoughts and experiences from my tech career.
 
-- MDX and Markdown support
-- Optimized for SEO (sitemap, robots, JSON-LD schema)
-- RSS Feed
-- Dynamic OG images
-- Syntax highlighting
-- Tailwind v4
-- Vercel Speed Insights / Web Analytics
-- Geist font
+## apps/blog environment
 
-## Demo
+The Next.js app calls `session-authority` for account registration and session lifecycle APIs.
 
-https://portfolio-blog-starter.vercel.app
+Required server-side environment variables:
 
-## How to Use
-
-You can choose from one of the following two methods to use this repository:
-
-### One-Click Deploy
-
-Deploy the example using [Vercel](https://vercel.com?utm_source=github&utm_medium=readme&utm_campaign=vercel-examples):
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/vercel/examples/tree/main/solutions/blog&project-name=blog&repository-name=blog)
-
-### Clone and Deploy
-
-Execute [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app) with [pnpm](https://pnpm.io/installation) to bootstrap the example:
-
-```bash
-pnpm create next-app --example https://github.com/vercel/examples/tree/main/solutions/blog blog
-```
-
-Then, run Next.js in development mode:
-
-```bash
-pnpm dev
-```
-
-Deploy it to the cloud with [Vercel](https://vercel.com/templates) ([Documentation](https://nextjs.org/docs/app/building-your-application/deploying)).
+- `SESSION_AUTHORITY_ORIGIN`: session-authority origin, for example `http://localhost:8787`
+- `SESSION_AUTHORITY_CLIENT_ID`: HMAC client id allowed by session-authority
+- `SESSION_AUTHORITY_CLIENT_SECRET`: HMAC shared secret for the client id
+- `SESSION_TTL_SEC`: optional session TTL in seconds; defaults to 7 days

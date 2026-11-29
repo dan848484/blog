@@ -1,28 +1,17 @@
 {
+  "name": "blog",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "wrangler:login": "wrangler login"
+    "db:accounts:create": "pnpm exec wrangler --config db/wrangler.jsonc d1 create accounts-dev",
+    "db:accounts:create:prod": "pnpm exec wrangler --config db/wrangler.jsonc d1 create accounts-prod-db",
+    "db:accounts:migrations:list:local": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list accounts-dev --local",
+    "db:accounts:migrations:apply:local": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply accounts-dev --local",
+    "db:accounts:migrations:list:remote": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list accounts-dev --remote",
+    "db:accounts:migrations:apply:remote": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply accounts-dev --remote",
+    "db:accounts:migrations:list:remote:prod": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations list ACCOUNTS_DB --remote --env prod",
+    "db:accounts:migrations:apply:remote:prod": "pnpm exec wrangler --config db/wrangler.jsonc d1 migrations apply ACCOUNTS_DB --remote --env prod"
   },
-  "dependencies": {
-    "@tailwindcss/postcss": "4.0.0-alpha.13",
-    "@types/node": "20.11.17",
-    "@types/react": "18.2.55",
-    "@types/react-dom": "18.2.19",
-    "@vercel/analytics": "^1.1.3",
-    "@vercel/speed-insights": "^1.0.9",
-    "geist": "1.2.2",
-    "next": "canary",
-    "next-mdx-remote": "^4.4.1",
-    "postcss": "^8.4.35",
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "sugar-high": "^0.6.0",
-    "tailwindcss": "4.0.0-alpha.13",
-    "typescript": "5.3.3"
-  },
+  "packageManager": "pnpm@10.23.0",
   "devDependencies": {
     "wrangler": "^4.51.0"
   }

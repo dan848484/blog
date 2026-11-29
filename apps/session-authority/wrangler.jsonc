@@ -1,0 +1,63 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "session-authority-dev",
+	"compatibility_date": "2026-01-25",
+	"main": "src/index.ts",
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1,
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "SESSIONS",
+				"class_name": "SessionsDO",
+			},
+			{
+				"name": "REPLAY_GUARD",
+				"class_name": "ReplayGuardDO",
+			},
+		],
+	},
+	"migrations": [
+		{
+			"tag": "v2",
+			"new_sqlite_classes": ["SessionsDO"],
+		},
+		{
+			"tag": "v3",
+			"new_sqlite_classes": ["ReplayGuardDO"],
+		},
+	],
+	"d1_databases": [
+		{
+			"binding": "ACCOUNTS_DB",
+			"database_name": "accounts-dev",
+			"database_id": "13e990bb-368c-43f1-a40b-74a34d80ae56",
+		},
+	],
+	"env": {
+		"prod": {
+			"name": "session-authority",
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "SESSIONS",
+						"class_name": "SessionsDO",
+					},
+					{
+						"name": "REPLAY_GUARD",
+						"class_name": "ReplayGuardDO",
+					},
+				],
+			},
+			"d1_databases": [
+				{
+					"binding": "ACCOUNTS_DB",
+					"database_name": "accounts-prod-db",
+					"database_id": "b9581771-1dc9-4da5-8deb-281cb49fed99",
+				},
+			],
+		},
+	},
+}

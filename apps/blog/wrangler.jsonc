@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Top level is prod (`blog`); `env.dev` is `blog-dev`.
+  // Secrets (set with `wrangler secret put`, `--env dev` for dev):
+  //   SESSION_AUTHORITY_CLIENT_ID, SESSION_AUTHORITY_CLIENT_SECRET, YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET
+  "name": "blog",
+  "compatibility_date": "2026-11-29",
+  // nodejs_compat: populates process.env from vars/secrets.
+  // global_fetch_strictly_public: lets this Worker fetch session-authority on workers.dev in the same account.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "main": "vinext/server/fetch-handler",
+  "assets": {
+    "directory": "dist/client",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"]
+  },
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // Version URLs would run with production secrets; previews are built from blog-dev instead.
+  "preview_urls": false,
+  "vars": {
+    "SESSION_AUTHORITY_ORIGIN": "https://session-authority.fujidan8464.workers.dev",
+    // www, not the apex: the callback registered with Yahoo! (and used by Vercel) is on www. proxy.ts then 301s it to the apex.
+    "YAHOO_REDIRECT_URI": "https://www.dan-dev.me/api/auth/callback",
+    "YAHOO_DISCOVERY_URL": "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration",
+    "YAHOO_AUTHORIZATION_ENDPOINT": "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",
+    "YAHOO_SCOPE": "openid profile email"
+  },
+  "env": {
+    "dev": {
+      "name": "blog-dev",
+      "workers_dev": true,
+      "preview_urls": true,
+      "vars": {
+        "SESSION_AUTHORITY_ORIGIN": "https://session-authority-dev.fujidan8464.workers.dev",
+        // blog-dev's own callback, registered with Yahoo! (same application as prod). Previews cannot log in.
+        "YAHOO_REDIRECT_URI": "https://blog-dev.fujidan8464.workers.dev/api/auth/callback",
+        "YAHOO_DISCOVERY_URL": "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration",
+        "YAHOO_AUTHORIZATION_ENDPOINT": "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",
+        "YAHOO_SCOPE": "openid profile email"
+      }
+    }
+  }
+}

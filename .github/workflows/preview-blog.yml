@@ -1,0 +1,66 @@
+name: Preview blog
+
+# Uploads a version of the dev Worker `blog-dev` per PR and comments its preview URL.
+# Previews use dev bindings and are protected by Cloudflare Access
+# (docs/design-doc/20261124_cloudflare_migration, decision 11).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - .github/workflows/preview-blog.yml
+      - apps/blog/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+
+concurrency:
+  group: preview-blog-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ENV: dev
+      PREVIEW_ALIAS: pr-${{ github.event.number }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --dir apps/blog run build:vinext
+
+      - name: Upload preview version
+        run: >-
+          pnpm --dir apps/blog exec wrangler versions upload
+          --config dist/server/wrangler.json
+          --preview-alias "$PREVIEW_ALIAS"
+          --message "PR #${{ github.event.number }} ${{ github.event.pull_request.head.sha }}"
+
+      - name: Comment preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_URL: https://${{ env.PREVIEW_ALIAS }}-blog-dev.fujidan8464.workers.dev
+        run: >-
+          gh pr comment "${{ github.event.number }}" --repo "${{ github.repository }}"
+          --edit-last --create-if-none
+          --body "Preview (owner only, Cloudflare Access): $PREVIEW_URL"
