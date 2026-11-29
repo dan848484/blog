@@ -26,8 +26,6 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      # Selects the Wrangler environment at build time; empty = top level (prod).
-      CLOUDFLARE_ENV: ${{ github.ref_name == 'develop' && 'dev' || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -47,6 +45,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        env:
+          # Build step only: on the deploy and upload steps Wrangler re-appends `-dev` to the built name (`blog-dev-dev`).
+          # Selects the Wrangler environment at build time; empty = top level (prod).
+          CLOUDFLARE_ENV: ${{ github.ref_name == 'develop' && 'dev' || '' }}
         run: pnpm --dir apps/blog run build:vinext
 
       - name: Deploy
