@@ -64,7 +64,7 @@ Notes on stage 5, from the official documentation (verified 2026-11-24):
 
 ### `www` redirect in the Worker
 
-The redirect is application code in `apps/blog`, not a zone Redirect Rule. When the request host is `www.dan-dev.me`, the Worker returns 301 with `Location: https://dan-dev.me` + the original path and query. The preferred place is Next.js middleware (`apps/blog/middleware.ts`), for example:
+The redirect is application code in `apps/blog`, not a zone Redirect Rule. When the request host is `www.dan-dev.me`, the Worker returns 301 with `Location: https://dan-dev.me` + the original path and query. It lives in `apps/blog/proxy.ts` (Next.js 16's name for middleware, supported by vinext), for example:
 
 ```ts
 if (request.nextUrl.hostname === "www.dan-dev.me") {
@@ -74,7 +74,7 @@ if (request.nextUrl.hostname === "www.dan-dev.me") {
 }
 ```
 
-Whether vinext runs Next.js middleware for every request on Workers is **Not verified** (`vinext check` has not been run). If it does not, the same check goes in the Worker entry before the request is handed to vinext. Either way, stage 1 tests it.
+Verified in stage 1 with `wrangler dev` on the built Worker: `Host: www.dan-dev.me` returns 301 to the apex with path and query kept.
 
 Why the Worker and not a Redirect Rule:
 
@@ -85,15 +85,16 @@ Why the Worker and not a Redirect Rule:
 
 ### vinext check result
 
-**Not run.** The command `npx vinext check` in the Next 16 worktree (`~/.herdr/worktrees/blog/chore-next16-upgrade`) was blocked by the permission classifier in the session that wrote this document, so no result exists. This document does not guess one.
+Run on 2026-11-29 with `vinext@1.4.7` on `main` after PR #33 (Next 16.4.6): **97% compatible, 15 supported, 1 partial, 0 issues.** The only partial item is `images` (no resizing without an optimizer), which matches decision 5 (`unoptimized`).
 
-What was checked instead:
+Findings from setting up stage 1 that the check did not report:
 
-- `git status` in the Next 16 worktree was clean before the attempt, and nothing was changed there.
-- The `vinext@1.4.6` npm tarball (`latest` dist-tag on 2026-11-24) contains no file-write calls in `dist/check.js` (grep for `writeFile`, `writeFileSync`, `mkdirSync`). That is a source reading, not a run.
-- The vinext README describes `vinext check` as a scan for compatibility issues (https://github.com/cloudflare/vinext, 2026-11-24).
-
-To fill this section: run `cd apps/blog && npx vinext check` in a Next 16 checkout, confirm `git status` is clean afterwards, and paste the output here. Stage 1 cannot finish without it. If many items fail, the fallback is OpenNext (`@opennextjs/cloudflare`), which also needs Next 16 (already satisfied).
+- `app/blog/utils.ts` read the MDX posts with `fs` at request time. Workers have no real filesystem, so `scripts/generate-posts.mjs` now bundles the posts into `app/blog/posts.generated.ts` (gitignored) before every `dev`/`build`, for both Next.js and vinext.
+- vinext's default Cloudflare setup is now the `cf` CLI with `cloudflare.config.ts`; Wrangler is its "legacy" path. This project keeps Wrangler (`vinext init --legacy-wrangler-cloudflare-init`) so that `wrangler.jsonc`, `wrangler versions upload --preview-alias` and the `AGENTS.md` dry-run rule stay as designed. The build writes the deployable config to `apps/blog/dist/server/wrangler.json`; the Wrangler environment is chosen at build time with `CLOUDFLARE_ENV` (`dev` for `blog-dev`, empty for prod).
+- `@cloudflare/vite-plugin@1` needs `wrangler@^4.168.0`, so `apps/blog` pins a newer Wrangler than the workspace root.
+- `compatibility_flags` are `nodejs_compat` (populates `process.env` from vars and secrets) and `global_fetch_strictly_public` (so the Worker can fetch `session-authority` on `workers.dev` in the same account; still tested in stage 2).
+- Next.js 16 middleware is `proxy.ts`; vinext supports it, so the `www` redirect lives in `apps/blog/proxy.ts`.
+- The account has only the prod `session-authority` Worker; `session-authority-dev` is not deployed, so `blog-dev` and previews cannot call it until it is.
 
 ### Operations that touch production
 
@@ -216,7 +217,7 @@ Stage 4 and stage 5 exit criteria include a logged-out check that the public hos
 
 ### Harder
 
-- vinext re-implements Next.js APIs. Behavior differences are possible; `vinext check` and stage 2 comparisons are the safeguards. The check has not been run yet.
+- vinext re-implements Next.js APIs. Behavior differences are possible; `vinext check` (97%, see above) and stage 2 comparisons are the safeguards.
 - Access applications and Web Analytics are dashboard settings, not code. Changes to them are not reviewed as diffs and must be recorded in this document by hand.
 - `www` requests are Worker invocations (small cost) instead of being answered by a zone Redirect Rule.
 - PR previews do not log in (no Yahoo callback registered), so login changes are verified on prod after merge or locally. A preview-only OAuth callback would need a second Yahoo! ID application (**Not verified** whether Yahoo allows more than one).
