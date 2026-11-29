@@ -4,7 +4,9 @@
 
 Proposed. This supersedes [Server-to-Server Authentication](../20260318_server_to_server_authentication/index.md) for callers that run on Cloudflare Workers. The HMAC scheme in that document stays in place for callers outside Cloudflare (today: `ops-tool`, and the Vercel-hosted blog until the migration completes).
 
-The overall Cloudflare migration plan lives in a separate document (`docs/design-doc/20261124_cloudflare_migration/index.md`, planned path). This document covers authentication between our services only.
+The overall Cloudflare migration plan lives in a separate document (`docs/design-doc/20261124_cloudflare_migration/index.md`). This document covers authentication between our services only.
+
+**Order (owner decision, 2026-11-29):** Phases A and B below are done **before** Stage 4 (route cutover) of the migration. The blog on Cloudflare calls `session-authority` over the Service Binding from the start, and `SESSION_AUTHORITY_CLIENT_ID` / `SESSION_AUTHORITY_CLIENT_SECRET` are never registered on Cloudflare. Only the Vercel blog keeps HMAC, until Vercel is removed and Phase C deletes it.
 
 Facts below marked with a source were checked against the official Cloudflare documentation on 2026-11-24. Anything not confirmed is marked **Not verified**.
 
@@ -118,7 +120,7 @@ Why RPC rather than keeping `fetch` with today's paths:
 | Version Overrides | Not available over RPC | Available |
 | Rollback to HTTP | Needs the old handler to remain | Trivial |
 
-The main cost is that RPC changes the contract on both sides at once; the `fetch` route keeps the existing handler and tests. We accept that because the `fetch` handler stays alive for `ops-tool` and the Vercel period anyway, so rollback does not depend on RPC. Handlers keep their current JSON error envelope (`{ error: { errorType, message } }`) mapped to thrown errors that carry `errorType` and `status`, so the blog's `SessionAuthorityError` can be preserved. **Not verified**: how custom error properties survive an RPC exception; test before relying on it.
+The main cost is that RPC changes the contract on both sides at once; the `fetch` route keeps the existing handler and tests. We accept that because the `fetch` handler stays alive for `ops-tool` and the Vercel period anyway, so rollback does not depend on RPC. Handlers keep their current JSON error envelope (`{ error: { errorType, message } }`). **Verified in Phase A (2026-11-30, vitest-pool-workers 0.8.71 / workerd):** custom properties on a thrown `Error` (`errorType`, `status`) do **not** reach the caller; only `name` and `message` do (the message arrives prefixed with the class name). So the entrypoints do not throw for expected failures. They return `{ ok: true, data }` or `{ ok: false, error: { errorType, status, message } }` (`RpcResult` in `apps/session-authority/src/rpc.ts`), and the blog's client turns `ok: false` into its `SessionAuthorityError`.
 
 Exposing `Accounts` follows the same pattern; this document does not change its design.
 
@@ -169,11 +171,11 @@ New risks specific to bindings:
 
 The phases align with phases A to C in the migration report (`2026-11-21-cf-migration.md`, section 2.3) but are specific to authentication.
 
-**Phase A: add the RPC path, nothing removed.**
+**Phase A: add the RPC path, nothing removed.** (Before migration Stage 4.)
 Add `Sessions` and `Accounts` entrypoints that reuse existing handlers. Keep the `fetch` handler and HMAC exactly as is. No blog change. Verify with tests and by calling entrypoints from a scratch Worker in dev.
 
-**Phase B: blog on Workers calls over the binding; HMAC still accepted.**
-The blog Worker is deployed with the binding and uses RPC. The Vercel deployment, if still live, keeps using HMAC over HTTPS. Run both for at least one week. Compare error rates and latency. The `next-web` secret stays configured on the Worker.
+**Phase B: blog on Workers calls over the binding; HMAC still accepted.** (Before migration Stage 4.)
+The blog Worker (`blog`, `blog-dev`) is deployed with the binding and uses RPC from its first deploy. It is never given `SESSION_AUTHORITY_CLIENT_ID` / `SESSION_AUTHORITY_CLIENT_SECRET`. The Vercel deployment, which still serves `dan-dev.me` until Stage 4, keeps using HMAC over HTTPS. The `next-web` secret stays configured on `session-authority` for Vercel. Compare error rates and latency between the two paths while both run.
 
 **Phase C: remove HMAC for the blog.**
 Conditions to start, all required:
