@@ -37,16 +37,6 @@
 		},
 	],
 	"env": {
-		"stg": {
-			"d1_databases": [
-				{
-					"binding": "ACCOUNTS_DB",
-					"database_name": "accounts-stg-db",
-					// Replace this after creating the staging accounts database.
-					"database_id": "00000000-0000-0000-0000-000000000000",
-				},
-			],
-		},
 		"prod": {
 			"name": "session-authority",
 			"durable_objects": {
