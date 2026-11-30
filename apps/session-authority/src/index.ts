@@ -13,6 +13,7 @@ import { validateMethod } from './utils';
 
 export { ReplayGuardDO } from './replay-guard-do';
 export { SessionsDO } from './sessions-do';
+export { Accounts, Sessions } from './rpc';
 
 const decodePathSegment = (segment: string) => decodeURIComponent(segment);
 
