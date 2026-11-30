@@ -85,7 +85,7 @@ export default async function Blog({ params }) {
       </div>
       <article className="prose">
         <Suspense fallback={<ArticleSkeleton />}>
-          <CustomMDX source={post.content} />
+          <CustomMDX slug={post.slug} />
         </Suspense>
       </article>
     </section>
