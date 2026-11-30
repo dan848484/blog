@@ -177,6 +177,8 @@ Add `Sessions` and `Accounts` entrypoints that reuse existing handlers. Keep the
 **Phase B: blog on Workers calls over the binding; HMAC still accepted.** (Before migration Stage 4.)
 The blog Worker (`blog`, `blog-dev`) is deployed with the binding and uses RPC. It is never given `SESSION_AUTHORITY_CLIENT_ID` / `SESSION_AUTHORITY_CLIENT_SECRET`. The Vercel deployment, which still serves `dan-dev.me` until Stage 4, keeps using HMAC over HTTPS. The `next-web` secret stays configured on `session-authority` for Vercel. Compare error rates and latency between the two paths while both run.
 
+*As implemented (Phase B):* `apps/blog/wrangler.jsonc` declares two Service Bindings, `SESSIONS` (entrypoint `Sessions`) and `ACCOUNTS` (entrypoint `Accounts`), both with `props: { caller: "blog" }`. The service is `session-authority` at the top level and `session-authority-dev` in `env.dev` (`services` is not inherited). `SESSION_AUTHORITY_ORIGIN` is removed from `vars`. `app/lib/session-authority.ts` keeps its exports and error type; on Workers (`navigator.userAgent === "Cloudflare-Workers"`) it lazily imports `env` from `cloudflare:workers` (with `webpackIgnore` / `turbopackIgnore`, so `next build` on Vercel never resolves it) and calls the bindings, mapping `{ ok: false }` to `SessionAuthorityError`. Elsewhere (Vercel) it uses the HMAC client unchanged. On Workers a missing binding throws instead of falling back to HMAC.
+
 **Phase C: remove HMAC for the blog.**
 Conditions to start, all required:
 

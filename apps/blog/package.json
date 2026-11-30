@@ -11,6 +11,7 @@
     "wrangler:login": "wrangler login",
     "dev:vinext": "node scripts/generate-posts.mjs && vite dev --port 3001",
     "build:vinext": "node scripts/generate-posts.mjs && vite build",
+    "test": "vitest run",
     "start:vinext": "wrangler dev --config dist/server/wrangler.json",
     "deploy:vinext": "node scripts/generate-posts.mjs && vinext-cloudflare deploy --config dist/server/wrangler.json"
   },
@@ -37,6 +38,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitejs/plugin-rsc": "^0.5.39",
     "vite": "^8.4.0",
+    "vitest": "^3.2.4",
     "wrangler": "^4.169.1"
   },
   "type": "module"
