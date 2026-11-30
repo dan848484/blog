@@ -2,3 +2,4 @@
 .vinext/
 .wrangler/
 /app/blog/posts.generated.ts
+/app/blog/post-bodies.generated/

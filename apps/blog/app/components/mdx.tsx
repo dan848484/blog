@@ -1,10 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
-import { MDXRemote } from "next-mdx-remote-client/rsc";
 import { highlight } from "sugar-high";
 import React from "react";
 import { BlogImage } from "./blog-image";
 import { BlogImageCarousel } from "./blog-image-carousel";
+import { postBodies } from "app/blog/post-bodies.generated";
 
 function Table({ data }) {
   let headers = data.headers.map((header, index) => <th key={index}>{header}</th>);
@@ -100,9 +100,8 @@ let components = {
   Table,
 };
 
-export async function CustomMDX(props) {
-  return await MDXRemote({
-    ...props,
-    components: { ...components, ...(props.components || {}) },
-  });
+// Posts are compiled to modules at build time (scripts/generate-posts.mjs); nothing is evaluated per request.
+export function CustomMDX(props) {
+  const Body = postBodies[props.slug];
+  return <Body components={{ ...components, ...(props.components || {}) }} />;
 }
