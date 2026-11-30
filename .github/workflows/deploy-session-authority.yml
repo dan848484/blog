@@ -1,7 +1,8 @@
 name: Deploy session-authority
 
 # main -> prod Worker `session-authority` (--env prod), develop -> dev Worker `session-authority-dev` (no --env).
-# workflow_dispatch picks the target from the selected branch (github.ref_name); other branches fail.
+# workflow_dispatch picks the target from the selected ref (github.ref); anything other than refs/heads/main or
+# refs/heads/develop (other branches, tags) fails.
 on:
   workflow_dispatch:
   push:
@@ -16,7 +17,7 @@ on:
       - pnpm-workspace.yaml
 
 concurrency:
-  group: deploy-session-authority-${{ github.ref_name }}
+  group: deploy-session-authority-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,11 +30,11 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Verify deploy branch
-        if: github.ref_name != 'main' && github.ref_name != 'develop'
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'
         env:
-          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
         run: |
-          echo "::error::Deploy is only supported from main (prod) or develop (dev), got $REF_NAME"
+          echo "::error::Deploy is only supported from main (prod) or develop (dev), got $REF"
           exit 1
 
       - name: Checkout repository
@@ -57,10 +58,10 @@ jobs:
         run: pnpm --dir apps/session-authority test
 
       - name: Deploy session-authority (prod)
-        if: github.ref_name == 'main'
+        if: github.ref == 'refs/heads/main'
         run: pnpm --dir apps/session-authority run deploy
 
       # No --env: the top-level Wrangler config is the dev Worker `session-authority-dev`.
       - name: Deploy session-authority (dev)
-        if: github.ref_name == 'develop'
+        if: github.ref == 'refs/heads/develop'
         run: pnpm --dir apps/session-authority exec wrangler deploy --keep-vars
