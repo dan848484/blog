@@ -1,5 +1,7 @@
 # Image Optimization
 
+> **Implementation status (checked 2026-12-13):** Not implemented. The blog still serves unoptimized images (`images.unoptimized` in `apps/blog/next.config.mjs`). Prices and measurements below are from 2026-11 and have not been re-checked.
+
 ## Status
 
 Proposed. Nothing in this document is implemented. Facts about prices and limits were checked against the official Cloudflare documentation on 2026-11-23 (R2 read costs re-checked on 2026-11-24) (sources are listed at the end).

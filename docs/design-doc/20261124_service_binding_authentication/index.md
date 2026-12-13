@@ -1,5 +1,7 @@
 # Service Binding Authentication
 
+> **Implementation status (checked 2026-12-13):** Partly implemented. Phases A and B are done: `session-authority` exposes RPC entrypoints and the blog on Workers calls them through Service Bindings. Phase C (removing HMAC for the blog) is not done; the HMAC fallback in `apps/blog/app/lib/session-authority.ts` and `auth.ts` are still in place.
+
 ## Status
 
 Proposed. This supersedes [Server-to-Server Authentication](../20260318_server_to_server_authentication/index.md) for callers that run on Cloudflare Workers. The HMAC scheme in that document stays in place for callers outside Cloudflare (today: `ops-tool`, and the Vercel-hosted blog until the migration completes).

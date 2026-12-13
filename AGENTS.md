@@ -2,7 +2,7 @@
 
 ## Workspace Overview
 
-- This repository is a pnpm workspace rooted at `/Users/danfuji/Documents/Projects/blog`.
+- This repository is a pnpm workspace rooted at the repository root.
 - The main projects currently live under `apps/`:
   - `apps/blog`
   - `apps/session-authority`
