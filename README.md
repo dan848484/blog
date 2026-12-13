@@ -20,7 +20,7 @@ flowchart LR
 | --- | --- |
 | `apps/blog` | Next.js blog (MDX posts, RSS, sitemap, OG images, membership pages), built with [vinext](https://github.com/cloudflare/vinext) and deployed as the Worker `blog` |
 | `apps/session-authority` | Worker with Durable Objects and D1 for session issuance/validation and account registration. The blog calls it through Service Bindings (Workers RPC) |
-| `db/` | D1 configuration and SQL migrations (`db/migrations/`) shared by the Worker |
+| `apps/account` | D1 configuration and SQL migrations (`apps/account/migrations/`) for accounts. The Worker code moves here in the account split (see `docs/design-doc/20261214_account_service_split/`) |
 | `docs/design-doc/` | Design documents (see below) |
 
 ## Tech
@@ -39,8 +39,8 @@ Tried end to end on a clean checkout (everything stays local; nothing touches Cl
 ```bash
 pnpm install
 
-# 1. Create the local D1 database (first time only; stored under db/.wrangler/)
-pnpm db:accounts:migrations:apply:local
+# 1. Create the local D1 database (first time only; stored under apps/account/.wrangler/)
+pnpm --dir apps/account db:migrations:apply:local
 
 # 2. session-authority on http://localhost:8787 (Worker name: session-authority-dev)
 pnpm --dir apps/session-authority dev
