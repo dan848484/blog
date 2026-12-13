@@ -68,6 +68,23 @@ export const validateSessionHandler = async (_request: Request, env: Env, rawBod
 	}
 
 	const payload = await validateRes.json<ApiSuccess<{ userId: string; exp: number }>>();
+
+	// A session is only as good as its account: a deleted, suspended or hard-deleted account ends all its sessions.
+	// Fail closed: if the account Worker throws, the error is not caught here and validation does not succeed.
+	const usable = await env.ACCOUNTS.checkUsable(payload.data.userId);
+	if (!usable.ok) {
+		switch (usable.error.code) {
+			case 'account_not_found':
+				throw new UnauthorizedError('Account not found', 'account_not_found');
+			case 'account_unavailable':
+				throw new UnauthorizedError('Account is not available', 'account_unavailable');
+			default:
+				// invalid_argument / caller_not_allowed: a bug or a misconfigured binding, not the user's fault.
+				console.error('Account Worker rejected checkUsable', usable.error.code);
+				throw new InternalServerError('Failed to check account', 'internal_server_error');
+		}
+	}
+
 	return new Response(JSON.stringify({ data: { userId: payload.data.userId, exp: payload.data.exp } }, null, 2), {
 		headers: jsonHeaders,
 	});
