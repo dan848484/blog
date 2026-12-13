@@ -1,6 +1,6 @@
 # Service Binding Authentication
 
-> **Implementation status (checked 2026-12-13):** Partly implemented. Phases A and B are done: `session-authority` exposes RPC entrypoints and the blog on Workers calls them through Service Bindings. Phase C (removing HMAC for the blog) is not done; the HMAC fallback in `apps/blog/app/lib/session-authority.ts` and `auth.ts` are still in place.
+> **Implementation status (checked 2026-12-13):** Partly implemented. Phases A and B are done: `session-authority` exposes RPC entrypoints and the blog on Workers calls them through Service Bindings. Phase C is done: the blog's HMAC fallback and the `next-web` client in `apps/session-authority` were removed once Vercel was deleted (2026-12-13). Only the `ops-tool` HMAC client remains. The text below is the historical plan and still describes the Vercel period.
 
 ## Status
 

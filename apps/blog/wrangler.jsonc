@@ -33,7 +33,7 @@
     { "binding": "ACCOUNTS", "service": "session-authority", "entrypoint": "Accounts", "props": { "caller": "blog" } }
   ],
   "vars": {
-    // www, not the apex: the callback registered with Yahoo! (and used by Vercel) is on www. proxy.ts then 301s it to the apex.
+    // www, not the apex: the callback registered with Yahoo! is on www. proxy.ts then 301s it to the apex.
     "YAHOO_REDIRECT_URI": "https://www.dan-dev.me/api/auth/callback",
     "YAHOO_DISCOVERY_URL": "https://auth.login.yahoo.co.jp/yconnect/v2/.well-known/openid-configuration",
     "YAHOO_AUTHORIZATION_ENDPOINT": "https://auth.login.yahoo.co.jp/yconnect/v2/authorization",

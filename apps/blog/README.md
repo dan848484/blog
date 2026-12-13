@@ -27,9 +27,4 @@ Plain vars in `wrangler.jsonc`: `YAHOO_REDIRECT_URI`, `YAHOO_DISCOVERY_URL`, `YA
 
 On Cloudflare Workers the blog calls `session-authority` through the Service Bindings `SESSIONS` and `ACCOUNTS` (Workers RPC). No client ID or secret is involved, and a missing binding is an error.
 
-Outside Workers (for example `next dev`) `app/lib/session-authority.ts` falls back to the HMAC-signed HTTP API. That path needs these variables, for example in `apps/blog/.env.local` (never commit it):
-
-- `SESSION_AUTHORITY_ORIGIN`: origin of a running session-authority, e.g. `http://localhost:8787`
-- `SESSION_AUTHORITY_CLIENT_ID`, `SESSION_AUTHORITY_CLIENT_SECRET`: HMAC client credentials configured on session-authority
-
-The fallback is scheduled for removal; see the [Service Binding authentication design](../../docs/design-doc/20261124_service_binding_authentication/index.md).
+There is no HTTP fallback: outside Workers (plain `next dev` / `next build` at runtime) the session calls throw. Use `dev:vinext`, which runs on the Workers runtime.
