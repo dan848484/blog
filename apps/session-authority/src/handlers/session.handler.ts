@@ -1,9 +1,9 @@
 import { BadRequestError, ForbiddenError, HttpError, InternalServerError, NotFoundError, UnauthorizedError } from '../errors';
-import { type ApiFailure, type ApiSuccess, type CreateSessionInput, type DebugSessionInput, type Env, type LogoutSessionInput, type RouteParams, type SessionRecord, type ValidateSessionInput } from '../types';
+import { type ApiFailure, type ApiSuccess, type CreateSessionInput, type DebugSessionInput, type Env, type LogoutSessionInput, type SessionRecord, type ValidateSessionInput } from '../types';
 import { getSessionStub, parseJsonString } from '../utils';
 import { jsonHeaders } from './shared';
 
-export const createSessionHandler = async (_request: Request, env: Env, rawBody: string, _params: RouteParams) => {
+export const createSessionHandler = async (_request: Request, env: Env, rawBody: string) => {
 	const body = parseJsonString<CreateSessionInput>(rawBody);
 	if (!body?.userId || typeof body.userId !== 'string') {
 		throw new BadRequestError('userId is required', 'user_id_required');
@@ -50,7 +50,7 @@ export const createSessionHandler = async (_request: Request, env: Env, rawBody:
 	});
 };
 
-export const validateSessionHandler = async (_request: Request, env: Env, rawBody: string, _params: RouteParams) => {
+export const validateSessionHandler = async (_request: Request, env: Env, rawBody: string) => {
 	const body = parseJsonString<ValidateSessionInput>(rawBody);
 	if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
 		throw new BadRequestError('session_id is required', 'session_id_required');
@@ -90,7 +90,7 @@ export const validateSessionHandler = async (_request: Request, env: Env, rawBod
 	});
 };
 
-export const logoutSessionHandler = async (_request: Request, env: Env, rawBody: string, _params: RouteParams) => {
+export const logoutSessionHandler = async (_request: Request, env: Env, rawBody: string) => {
 	const body = parseJsonString<LogoutSessionInput>(rawBody);
 	if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
 		throw new BadRequestError('session_id is required', 'session_id_required');
@@ -104,7 +104,7 @@ export const logoutSessionHandler = async (_request: Request, env: Env, rawBody:
 	});
 };
 
-export const debugSessionHandler = async (_request: Request, env: Env, rawBody: string, _params: RouteParams) => {
+export const debugSessionHandler = async (_request: Request, env: Env, rawBody: string) => {
 	const body = parseJsonString<DebugSessionInput>(rawBody);
 	if (!body?.session_id || typeof body.session_id !== 'string' || body.session_id.trim().length === 0) {
 		throw new BadRequestError('session_id is required', 'session_id_required');

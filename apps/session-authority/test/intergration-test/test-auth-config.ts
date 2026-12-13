@@ -14,7 +14,7 @@ export const TEST_AUTH_CLIENT_CONFIGS = {
 	'ops-tool': {
 		clientId: 'ops-tool',
 		secret: 'test-ops-tool-secret',
-		allowedRoutes: ['/session/create', '/session/validate', '/session/logout', '/session/debug', '/accounts', '/accounts/*'],
+		allowedRoutes: ['/session/create', '/session/validate', '/session/logout', '/session/debug'],
 	},
 } as const;
 
