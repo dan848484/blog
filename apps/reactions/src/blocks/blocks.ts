@@ -1,7 +1,6 @@
-export type BlockKind = 'paragraph' | 'heading' | 'list_item' | 'image' | 'carousel';
+import type { BlockKind, ManifestBlock } from '@blog/contracts/reactions';
 
-// A block as the blog's build lists it.
-export type ManifestBlock = { key: string; kind: BlockKind };
+export type { BlockKind, ManifestBlock };
 
 // A block that is active in the article's current manifest.
 export type StoredBlock = ManifestBlock & { blockId: string };
