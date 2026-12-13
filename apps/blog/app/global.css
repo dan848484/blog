@@ -778,4 +778,261 @@ table {
     transition: none;
     will-change: auto;
   }
+
+  .reaction-chip,
+  .reaction-add {
+    transition: none;
+  }
+}
+
+/* Reactions under the article's blocks (app/components/reactions). */
+.reaction-slot {
+  position: relative;
+  /* Takes no room while a block has no reactions: the add button floats above it. */
+  min-height: 0;
+}
+
+.reaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.reaction-row-empty {
+  position: absolute;
+  top: -1.9rem;
+  right: 0;
+  margin: 0;
+}
+
+.reaction-chip,
+.reaction-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid #d4d4d4;
+  border-radius: 9999px;
+  background: #fafafa;
+  color: #262626;
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    opacity 150ms;
+}
+
+.reaction-chip[aria-pressed="true"] {
+  border-color: #47a3f3;
+  background: #e6f2fe;
+}
+
+.reaction-chip:disabled,
+.reaction-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.reaction-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.reaction-avatars {
+  display: inline-flex;
+}
+
+.reaction-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: -0.25rem;
+  border: 1.5px solid #fafafa;
+  border-radius: 9999px;
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+
+.reaction-avatar:first-child {
+  margin-left: 0;
+}
+
+/* The add button shows when the block is hovered or something in the row has focus. Touch screens always show it. */
+.reaction-add {
+  opacity: 0;
+}
+
+.reaction-slot:focus-within .reaction-add,
+.reaction-add[aria-expanded="true"],
+.reaction-add:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  [data-block-key]:hover + .reaction-slot .reaction-add,
+  li[data-block-key]:hover > .reaction-slot .reaction-add,
+  .reaction-slot:hover .reaction-add {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .reaction-add {
+    opacity: 1;
+  }
+
+  .reaction-row-empty {
+    position: static;
+    margin: 0.25rem 0 0.5rem;
+  }
+}
+
+.reaction-add-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.reaction-picker {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid #d4d4d4;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+}
+
+.reaction-row-empty .reaction-picker {
+  left: auto;
+  right: 0;
+}
+
+.reaction-picker-item {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.reaction-picker-item:hover,
+.reaction-picker-item:focus-visible {
+  background: #f0f0f0;
+}
+
+.reaction-dialog {
+  max-width: 24rem;
+  margin: auto;
+  padding: 1.25rem;
+  border: 1px solid #d4d4d4;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #171717;
+}
+
+.reaction-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.reaction-dialog h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.reaction-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.reaction-dialog-actions a,
+.reaction-dialog-actions button {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid #d4d4d4;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.reaction-dialog-primary {
+  border-color: #47a3f3;
+  background: #47a3f3;
+  color: #fff;
+}
+
+.reaction-toast {
+  position: fixed;
+  z-index: 30;
+  bottom: 1rem;
+  left: 50%;
+  max-width: calc(100vw - 2rem);
+  padding: 0.625rem 1rem;
+  transform: translateX(-50%);
+  border-radius: 0.625rem;
+  background: #262626;
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.reaction-load-error {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+  color: #737373;
+}
+
+.reaction-load-error button {
+  text-decoration: underline;
+}
+
+@media (prefers-color-scheme: dark) {
+  .reaction-chip,
+  .reaction-add {
+    border-color: #404040;
+    background: #171717;
+    color: #e5e5e5;
+  }
+
+  .reaction-chip[aria-pressed="true"] {
+    border-color: #4c97f8;
+    background: #14304f;
+  }
+
+  .reaction-avatar {
+    border-color: #171717;
+  }
+
+  .reaction-picker,
+  .reaction-dialog {
+    border-color: #404040;
+    background: #171717;
+    color: #e5e5e5;
+  }
+
+  .reaction-picker-item:hover,
+  .reaction-picker-item:focus-visible {
+    background: #262626;
+  }
+
+  .reaction-dialog-actions a,
+  .reaction-dialog-actions button {
+    border-color: #404040;
+  }
+
+  .reaction-toast {
+    background: #e5e5e5;
+    color: #171717;
+  }
 }
