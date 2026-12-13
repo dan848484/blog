@@ -20,6 +20,12 @@
   "workers_dev": true,
   // Version URLs would run with production secrets; previews are built from blog-dev instead.
   "preview_urls": false,
+  // Stage 4: serve the public hostnames from this Worker. DNS stays on the proxied Vercel records until stage 5 (Custom Domains).
+  // `routes` IS inherited by env.dev (checked in the flattened dist/server/wrangler.json); env.dev cancels it with `[]`.
+  "routes": [
+    { "pattern": "dan-dev.me/*", "zone_name": "dan-dev.me" },
+    { "pattern": "www.dan-dev.me/*", "zone_name": "dan-dev.me" }
+  ],
   // Service Bindings to session-authority (Workers RPC). `props.caller` is checked by its allow-list.
   "services": [
     { "binding": "SESSIONS", "service": "session-authority", "entrypoint": "Sessions", "props": { "caller": "blog" } },
@@ -37,6 +43,8 @@
       "name": "blog-dev",
       "workers_dev": true,
       "preview_urls": true,
+      // Inherited from the top level unless cancelled: without this, blog-dev would take over dan-dev.me/* and www.dan-dev.me/*.
+      "routes": [],
       // `services` is not inherited by env.dev; point at the dev Worker explicitly.
       "services": [
         { "binding": "SESSIONS", "service": "session-authority-dev", "entrypoint": "Sessions", "props": { "caller": "blog" } },
