@@ -2,7 +2,7 @@
 
 Source of [dan-dev.me](https://dan-dev.me), a personal tech blog with a small member area (sign in with Yahoo! JAPAN ID, set a display name).
 
-It runs entirely on Cloudflare: a Next.js app on Workers and a separate Worker that owns sessions and accounts.
+It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a separate Worker that owns sessions and accounts. The previous Vercel deployment is kept only as a rollback target and receives no traffic; it is due to be deleted in Stage 6 of the migration plan.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ flowchart LR
   Blog -- "Service Binding (RPC)" --> SA["session-authority (Worker)"]
   SA --> DO["Durable Objects<br/>sessions, replay guard"]
   SA --> D1[("D1<br/>accounts")]
-  Blog --> R2[("R2<br/>blog-images.dan-dev.me")]
+  Blog -. "images (public URL)" .-> R2[("R2<br/>blog-images.dan-dev.me")]
   Blog -. "OIDC" .-> Yahoo["Yahoo! ID"]
 ```
 
@@ -34,17 +34,26 @@ flowchart LR
 
 Requirements: Node.js 24 and pnpm 10.23 (see `packageManager` in `package.json`).
 
+Tried end to end on a clean checkout (everything stays local; nothing touches Cloudflare):
+
 ```bash
 pnpm install
 
-# Blog (http://localhost:3001)
-pnpm --filter blog dev:vinext
+# 1. Create the local D1 database (first time only; stored under db/.wrangler/)
+pnpm db:accounts:migrations:apply:local
 
-# session-authority (wrangler dev)
+# 2. session-authority on http://localhost:8787 (Worker name: session-authority-dev)
 pnpm --dir apps/session-authority dev
+
+# 3. In another terminal: the blog on http://localhost:3001
+CLOUDFLARE_ENV=dev pnpm --filter blog dev:vinext
 ```
 
-Environment variables, secrets and the HMAC fallback used outside Workers are described in [`apps/blog/README.md`](apps/blog/README.md) and [`apps/session-authority/README.md`](apps/session-authority/README.md). Each app keeps its own `.env.local` / `.dev.vars`; none are committed.
+`CLOUDFLARE_ENV=dev` matters. Without it the blog uses the top-level (production) `wrangler.jsonc`, whose Service Bindings point at `session-authority`, while step 2 runs `session-authority-dev`. Session calls then fail with `Worker "session-authority" not found`. With `CLOUDFLARE_ENV=dev` the bindings resolve (a request with a made-up session cookie got a normal `401`).
+
+Not verified: the Yahoo! ID login flow locally (it needs your own Yahoo! application credentials, see [`apps/blog/README.md`](apps/blog/README.md)), and any signed-in page.
+
+Other environment variables, secrets and the HMAC fallback used outside Workers are described in [`apps/blog/README.md`](apps/blog/README.md) and [`apps/session-authority/README.md`](apps/session-authority/README.md). Each app keeps its own `.env.local` / `.dev.vars`; none are committed.
 
 Checks:
 
@@ -68,7 +77,7 @@ Workflows are in [`.github/workflows/`](.github/workflows/). Runtime configurati
 
 ## Design documents
 
-Each document starts with its implementation status.
+Most documents start with an implementation status line. The migration plan tracks its progress in its stage table instead.
 
 | Document | Topic |
 | --- | --- |
@@ -84,4 +93,4 @@ Each document starts with its implementation status.
 
 The source code is released under the [MIT License](LICENSE).
 
-The blog content is not: the articles in [`apps/blog/app/blog/posts/`](apps/blog/app/blog/posts/LICENSE.md) and the images they reference are Copyright (c) 2026 dan848484, all rights reserved. Please do not republish them without permission. Third-party files, such as the fonts in `apps/blog/app/public/fonts/`, keep their own licenses.
+The blog content is not: the articles in [`apps/blog/app/blog/posts/`](apps/blog/app/blog/posts/LICENSE.md) and the images they reference are Copyright (c) 2026 dan848484, all rights reserved. Please do not republish them without permission. Third-party files keep their own licenses. The fonts in `apps/blog/app/public/fonts/` are LINE Seed JP, used under the SIL Open Font License 1.1; the license text is in [`apps/blog/app/public/fonts/OFL.txt`](apps/blog/app/public/fonts/OFL.txt) (copied from [line/seed](https://github.com/line/seed)).
