@@ -1,6 +1,7 @@
 import { decodeBase64Url } from "app/api/utils";
 import { providerIdYahoo } from "app/constant";
 import { sessionCookieName } from "app/lib/auth-session";
+import { decideCallbackAction } from "app/lib/preview-login-relay";
 import { createAccount, createSession, getAccountByIdentity, getSessionTtlSec } from "app/lib/session-authority";
 import { createPublicKey, createVerify } from "crypto";
 import { cookies } from "next/headers";
@@ -167,6 +168,23 @@ export async function GET(request: Request) {
 
   if (!code || !state) {
     return NextResponse.json({ error: "Missing code or state" }, { status: 400 });
+  }
+
+  const decision = decideCallbackAction(
+    state,
+    url.host,
+    new URL(yahooRedirectUri).host,
+    process.env.PREVIEW_LOGIN_RELAY_ENABLED,
+    code,
+  );
+  if (decision.action === "reject") {
+    return NextResponse.json({ error: "Invalid state" }, { status: 400 });
+  }
+  if (decision.action === "forward") {
+    // Relay only: no cookies are read or written here. The preview verifies state and finishes the login.
+    const forward = NextResponse.redirect(decision.location, 302);
+    forward.headers.set("Cache-Control", "no-store");
+    return forward;
   }
 
   const cookieStore = await cookies();
