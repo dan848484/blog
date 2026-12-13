@@ -312,6 +312,33 @@ describe('session-authority integration', () => {
 			expect(secondDebug.payload.data.session.lastValidatedAt).toEqual(expect.any(Number));
 		});
 
+		it('returns 401 account_unavailable when the account was deleted after login', async () => {
+			const { sessionId } = await createSession({ userId: 'gone-later-account' });
+			const { response, payload } = await validateSession(sessionId);
+			expect(response.status).toBe(401);
+			expect(payload).toMatchObject({ error: { errorType: 'account_unavailable' } });
+		});
+
+		it('fails closed when the account Worker throws', async () => {
+			// recordLogin would throw for this user too, so put the session straight into the DO.
+			const sessionId = crypto.randomUUID();
+			const created = await getSessionStub(sessionId).fetch('https://sessions/create', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ userId: 'throw-account', ttlSec: 60 }),
+			});
+			expect(created.ok).toBe(true);
+
+			const spyError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			try {
+				const { response } = await validateSession(sessionId);
+				expect(response.ok).toBe(false);
+				expect(response.status).toBe(500);
+			} finally {
+				spyError.mockRestore();
+			}
+		});
+
 		it('returns 400 when session_id is missing', async () => {
 			const response = await post('/session/validate', {});
 			await expectError(response, 400, 'session_id_required');
