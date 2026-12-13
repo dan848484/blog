@@ -6,8 +6,9 @@
 - The main projects currently live under `apps/`:
   - `apps/blog`
   - `apps/session-authority`
+  - `apps/account`
 - `pnpm-workspace.yaml` includes both `apps/*` and `packages/*`.
-- `packages/*` is reserved for future shared packages and does not currently exist in this repository.
+- `packages/contracts` holds the type-only RPC contracts shared between the apps (`@blog/contracts/account`). It has no runtime code.
 
 ### Repository Shape
 
@@ -24,11 +25,14 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 ├── AGENTS.md
 ├── README.md
 ├── apps
+│   ├── account
 │   ├── blog
 │   └── session-authority
 ├── docs
 │   └── design-doc
 ├── package.json
+├── packages
+│   └── contracts
 ├── pnpm-lock.yaml
 ├── pnpm-workspace.yaml
 ```
@@ -36,7 +40,9 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 ## Project Roles
 
 - `apps/blog`: Next.js blog application.
-- `apps/session-authority`: session and authentication-related Cloudflare Worker service.
+- `apps/session-authority`: session and authentication-related Cloudflare Worker service (Durable Objects). It asks the account Worker whether an account may log in or keep its sessions.
+- `apps/account`: account Cloudflare Worker service. It owns the account D1 databases and their migrations, and has no public URL (Workers RPC through Service Bindings only).
+- `packages/contracts`: type-only RPC contracts shared by the apps.
 
 ## Dependency Rules
 
@@ -47,7 +53,7 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 ## Environment Files
 
 - Each app owns its own environment files under its app directory.
-- Use app-local files such as `.env`, `.env.local`, and related variants inside `apps/blog` or `apps/session-authority` as needed.
+- Use app-local files such as `.env`, `.env.local`, and related variants inside `apps/blog`, `apps/session-authority` or `apps/account` as needed.
 - Do not rely on root-level environment files for app runtime configuration.
 
 ## Generated and Runtime Files
@@ -57,11 +63,10 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 
 ## D1 Database Configuration Synchronization
 
-- `apps/account/wrangler.jsonc` owns the account D1 databases and their migrations (`apps/account/migrations/`). Until the account split is finished (design doc slice 09), `apps/session-authority/wrangler.jsonc` still binds the same databases and must match it. From then on, only the account Worker binds D1.
-- When a D1 database is created, renamed, replaced, or receives a new database ID, update both Wrangler configuration files in the same change.
-- Keep `database_name` and `database_id` synchronized for every affected environment: development/default and `prod`.
-- Do not leave a placeholder database ID in the Worker configuration after the corresponding database has been created and its real ID is present in `apps/account/wrangler.jsonc`.
-- Before completing a Worker database-binding change, compare the two configurations and run a Wrangler deployment dry-run for each affected environment. Use `pnpm --dir apps/session-authority exec wrangler deploy --dry-run` for the default (dev) environment, which targets the `session-authority-dev` Worker and the `accounts-dev` database, and add `--env prod` for the production environment. The production Worker is `session-authority` and is only reachable through `--env prod`; never run a non-dry-run `wrangler deploy` without an explicit `--env`.
+- Only `apps/account/wrangler.jsonc` binds the account D1 databases (`ACCOUNTS_DB`). No other app binds D1 or reads the account tables; other apps use the `Accounts` RPC (`@blog/contracts/account`).
+- When a D1 database is created, renamed, replaced, or receives a new database ID, update `apps/account/wrangler.jsonc` for every affected environment: development/default (`accounts-dev`) and `prod` (`accounts-prod-db`). Do not leave a placeholder database ID after the database has been created.
+- `blog-ops-tool` (a separate repository) keeps its own copy of the `database_id` values for `wrangler d1 execute`. Update it when a database ID changes.
+- Before completing a database-binding change, run a Wrangler deployment dry-run for each affected environment. Use `pnpm --dir apps/account exec wrangler deploy --dry-run` for the default (dev) environment, which targets the `account-dev` Worker and the `accounts-dev` database, and add `--env prod` for the production environment. The production Worker is `account` and is only reachable through `--env prod`; never run a non-dry-run `wrangler deploy` without an explicit `--env`. The same rule applies to `apps/session-authority` (`session-authority-dev` / `session-authority`) when its Service Bindings change.
 - Schema migrations live only in `apps/account/migrations/`; do not duplicate migration files under another app merely to keep the binding configuration synchronized. Do not rename or edit an applied migration file: D1 records applied migrations by file name.
 - The migration commands are the `db:migrations:*` scripts in `apps/account/package.json`. Commands with `--remote` read or change the real databases, so run them only on purpose.
 
@@ -71,6 +76,13 @@ tree -L 2 -a -I 'node_modules|.next|.wrangler|.git'
 
 ```bash
 pnpm --dir apps/session-authority test
+```
+
+- For changes in `apps/account`, run type checks and tests with:
+
+```bash
+pnpm --dir apps/account run typecheck
+pnpm --dir apps/account test
 ```
 
 - For cross-project auth or session changes, validate each affected app individually rather than assuming a single workspace-wide test command.

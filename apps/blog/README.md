@@ -25,6 +25,6 @@ Plain vars in `wrangler.jsonc`: `YAHOO_REDIRECT_URI`, `YAHOO_DISCOVERY_URL`, `YA
 
 ### Calling session-authority
 
-On Cloudflare Workers the blog calls `session-authority` through the Service Bindings `SESSIONS` and `ACCOUNTS` (Workers RPC). No client ID or secret is involved, and a missing binding is an error.
+On Cloudflare Workers the blog calls `session-authority` through the Service Binding `SESSIONS`, and the `account` Worker through `ACCOUNTS` (Workers RPC). The account types come from `@blog/contracts/account`. No client ID or secret is involved, and a missing binding is an error.
 
 There is no HTTP fallback: outside Workers (plain `next dev` / `next build` at runtime) the session calls throw. Use `dev:vinext`, which runs on the Workers runtime.
