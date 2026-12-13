@@ -20,6 +20,13 @@
   "workers_dev": true,
   // Version URLs would run with production secrets; previews are built from blog-dev instead.
   "preview_urls": false,
+  // Stage 5: the public hostnames are Custom Domains of this Worker (Cloudflare creates the DNS records and certificates on deploy).
+  // Custom Domains match the exact hostname only, so `www` needs its own entry for proxy.ts to issue the 301 to the apex.
+  // `routes` IS inherited by env.dev (checked in the flattened dist/server/wrangler.json); env.dev cancels it with `[]`.
+  "routes": [
+    { "pattern": "dan-dev.me", "custom_domain": true },
+    { "pattern": "www.dan-dev.me", "custom_domain": true }
+  ],
   // Service Bindings to session-authority (Workers RPC). `props.caller` is checked by its allow-list.
   "services": [
     { "binding": "SESSIONS", "service": "session-authority", "entrypoint": "Sessions", "props": { "caller": "blog" } },
@@ -37,6 +44,8 @@
       "name": "blog-dev",
       "workers_dev": true,
       "preview_urls": true,
+      // Inherited from the top level unless cancelled: without this, blog-dev would take over the dan-dev.me and www.dan-dev.me Custom Domains.
+      "routes": [],
       // `services` is not inherited by env.dev; point at the dev Worker explicitly.
       "services": [
         { "binding": "SESSIONS", "service": "session-authority-dev", "entrypoint": "Sessions", "props": { "caller": "blog" } },

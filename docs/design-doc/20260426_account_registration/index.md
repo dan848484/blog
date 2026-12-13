@@ -1,5 +1,7 @@
 # Account Registration
 
+> **Implementation status (checked 2026-12-13):** Partly implemented. Phase 1 is done (`session-authority` owns the account APIs, exposed over RPC and HTTP, backed by D1). Phase 2, extracting a separate Account component, has not been started.
+
 ## Context
 
 `session-authority` currently owns session-related backend behavior such as session creation, validation, logout, and debug.

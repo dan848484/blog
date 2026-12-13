@@ -1,42 +1,35 @@
-# Portfolio Blog Starter
+# apps/blog
 
-This is a porfolio site template complete with a blog. Includes:
+Next.js blog for [dan-dev.me](https://dan-dev.me), built with [vinext](https://github.com/cloudflare/vinext) and deployed as the Cloudflare Worker `blog` (`blog-dev` for the dev environment). See the [root README](../../README.md) for the overall architecture.
 
-- MDX and Markdown support
-- Optimized for SEO (sitemap, robots, JSON-LD schema)
-- RSS Feed
-- Dynamic OG images
-- Syntax highlighting
-- Tailwind v4
-- Vercel Speed Insights / Web Analytics
-- Geist font
+## Scripts
 
-## Demo
+| Command | What it does |
+| --- | --- |
+| `pnpm --filter blog dev:vinext` | Vite dev server on port 3001 (Workers runtime) |
+| `pnpm --filter blog build:vinext` | Production build into `dist/` (what CI deploys) |
+| `pnpm --filter blog test` | Vitest |
+| `pnpm --filter blog dev` / `build` | Plain Next.js dev / build |
 
-https://portfolio-blog-starter.vercel.app
+Posts are MDX files in `app/blog/posts/`. `scripts/generate-posts.mjs` compiles them at build time into `app/blog/posts.generated.ts` and `app/blog/post-bodies.generated/` (git-ignored). The posts themselves are not MIT-licensed; see [`app/blog/posts/LICENSE.md`](app/blog/posts/LICENSE.md).
 
-## How to Use
+## Configuration
 
-You can choose from one of the following two methods to use this repository:
+`wrangler.jsonc` defines the Worker. Top level is production; `env.dev` is `blog-dev`.
 
-### One-Click Deploy
+Secrets (set with `wrangler secret put`, add `--env dev` for `blog-dev`):
 
-Deploy the example using [Vercel](https://vercel.com?utm_source=github&utm_medium=readme&utm_campaign=vercel-examples):
+- `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET`: Yahoo! JAPAN ID (OIDC) application credentials
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/vercel/examples/tree/main/solutions/blog&project-name=blog&repository-name=blog)
+Plain vars in `wrangler.jsonc`: `YAHOO_REDIRECT_URI`, `YAHOO_DISCOVERY_URL`, `YAHOO_AUTHORIZATION_ENDPOINT`, `YAHOO_SCOPE`. Optional: `SESSION_TTL_SEC` (session lifetime in seconds, default 7 days).
 
-### Clone and Deploy
+### Calling session-authority
 
-Execute [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app) with [pnpm](https://pnpm.io/installation) to bootstrap the example:
+On Cloudflare Workers the blog calls `session-authority` through the Service Bindings `SESSIONS` and `ACCOUNTS` (Workers RPC). No client ID or secret is involved, and a missing binding is an error.
 
-```bash
-pnpm create next-app --example https://github.com/vercel/examples/tree/main/solutions/blog blog
-```
+Outside Workers (for example `next dev`) `app/lib/session-authority.ts` falls back to the HMAC-signed HTTP API. That path needs these variables, for example in `apps/blog/.env.local` (never commit it):
 
-Then, run Next.js in development mode:
+- `SESSION_AUTHORITY_ORIGIN`: origin of a running session-authority, e.g. `http://localhost:8787`
+- `SESSION_AUTHORITY_CLIENT_ID`, `SESSION_AUTHORITY_CLIENT_SECRET`: HMAC client credentials configured on session-authority
 
-```bash
-pnpm dev
-```
-
-Deploy it to the cloud with [Vercel](https://vercel.com/templates) ([Documentation](https://nextjs.org/docs/app/building-your-application/deploying)).
+The fallback is scheduled for removal; see the [Service Binding authentication design](../../docs/design-doc/20261124_service_binding_authentication/index.md).
