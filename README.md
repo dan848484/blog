@@ -2,7 +2,7 @@
 
 Source of [dan-dev.me](https://dan-dev.me), a personal tech blog with a small member area (sign in with Yahoo! JAPAN ID, set a display name).
 
-It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a separate Worker that owns sessions and accounts. The previous Vercel deployment is kept only as a rollback target and receives no traffic; it is due to be deleted in Stage 6 of the migration plan.
+It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a separate Worker that owns sessions and accounts. The blog used to run on Vercel; that deployment was deleted when the migration finished (Stage 6, 2026-12-13).
 
 ## Architecture
 
@@ -53,7 +53,7 @@ CLOUDFLARE_ENV=dev pnpm --filter blog dev:vinext
 
 Not verified: the Yahoo! ID login flow locally (it needs your own Yahoo! application credentials, see [`apps/blog/README.md`](apps/blog/README.md)), and any signed-in page.
 
-Other environment variables, secrets and the HMAC fallback used outside Workers are described in [`apps/blog/README.md`](apps/blog/README.md) and [`apps/session-authority/README.md`](apps/session-authority/README.md). Each app keeps its own `.env.local` / `.dev.vars`; none are committed.
+Other environment variables and secrets are described in [`apps/blog/README.md`](apps/blog/README.md) and [`apps/session-authority/README.md`](apps/session-authority/README.md). Each app keeps its own `.env.local` / `.dev.vars`; none are committed.
 
 Checks:
 

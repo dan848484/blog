@@ -35,7 +35,7 @@ describe("session-authority client on Cloudflare Workers", () => {
     delete workersEnv.ACCOUNTS;
   });
 
-  it("returns the data of a successful RPC call without using HMAC fetch", async () => {
+  it("returns the data of a successful RPC call without using fetch", async () => {
     sessions.validate.mockResolvedValue({ ok: true, data: { userId: "u1", exp: 123 } });
     const { validateSession } = await loadClient();
 
@@ -98,7 +98,7 @@ describe("session-authority client on Cloudflare Workers", () => {
     expect(accounts.delete).toHaveBeenCalledWith("acc_1");
   });
 
-  it("fails loudly, not via HMAC, when a binding is missing", async () => {
+  it("fails loudly when a binding is missing", async () => {
     delete workersEnv.SESSIONS;
     const { validateSession } = await loadClient();
 
@@ -107,27 +107,19 @@ describe("session-authority client on Cloudflare Workers", () => {
   });
 });
 
-describe("session-authority client outside Workers (Vercel)", () => {
+describe("session-authority client outside Workers", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
     vi.resetAllMocks();
   });
 
-  it("uses the HMAC-signed HTTP API", async () => {
-    vi.stubEnv("SESSION_AUTHORITY_ORIGIN", "https://sa.example");
-    vi.stubEnv("SESSION_AUTHORITY_CLIENT_ID", "next-web");
-    vi.stubEnv("SESSION_AUTHORITY_CLIENT_SECRET", "secret");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { userId: "u1", exp: 1 } })));
+  it("fails loudly instead of calling over HTTP", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { validateSession } = await loadClient();
 
-    await expect(validateSession("s1")).resolves.toEqual({ userId: "u1", exp: 1 });
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://sa.example/session/validate");
-    expect(init.headers["x-client-id"]).toBe("next-web");
-    expect(init.headers["x-signature"]).toMatch(/^[0-9a-f]{64}$/);
+    await expect(validateSession("s1")).rejects.toThrow("only reachable through Service Bindings");
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(sessions.validate).not.toHaveBeenCalled();
   });
 });

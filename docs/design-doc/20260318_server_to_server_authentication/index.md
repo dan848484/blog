@@ -1,6 +1,6 @@
 # Server-to-Server Authentication
 
-> **Implementation status (checked 2026-12-13):** Partly superseded. The HMAC scheme is implemented (`apps/session-authority/src/auth.ts`) and still serves callers outside Cloudflare, such as the ops tool and the blog's non-Workers fallback. Callers on Workers use Service Bindings instead: see [Service Binding Authentication](../20261124_service_binding_authentication/index.md). The Vercel-hosted blog described below no longer serves traffic (production moved to Cloudflare Workers on 2026-12-13); the Vercel deployment stays only as a rollback target until it is deleted in Stage 6 of the migration plan.
+> **Implementation status (checked 2026-12-13):** Partly superseded. The HMAC scheme is implemented (`apps/session-authority/src/auth.ts`) and serves the ops tool, now the only HMAC client (`next-web` was removed on 2026-12-13). Callers on Workers use Service Bindings instead: see [Service Binding Authentication](../20261124_service_binding_authentication/index.md). The Vercel-hosted blog described below no longer exists (production moved to Cloudflare Workers and Vercel was deleted on 2026-12-13).
 
 ## Context
 
