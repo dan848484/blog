@@ -63,31 +63,36 @@ describe("session-authority client on Cloudflare Workers", () => {
   });
 
   it("getAccountByIdentity returns the account on success", async () => {
-    accounts.getByIdentity.mockResolvedValue({ ok: true, data: { account } });
+    accounts.getByIdentity.mockResolvedValue({ ok: true, value: account });
     const { getAccountByIdentity } = await loadClient();
 
     await expect(getAccountByIdentity("yahoo", "p1")).resolves.toEqual({ account });
     expect(accounts.getByIdentity).toHaveBeenCalledWith("yahoo", "p1");
   });
 
-  it("getAccountByIdentity returns null for 404 account_not_found", async () => {
-    accounts.getByIdentity.mockResolvedValue({ ok: false, error: { errorType: "account_not_found", status: 404, message: "x" } });
+  it("getAccountByIdentity returns null for account_not_found", async () => {
+    accounts.getByIdentity.mockResolvedValue({ ok: false, error: { code: "account_not_found", message: "x" } });
     const { getAccountByIdentity } = await loadClient();
 
     await expect(getAccountByIdentity("yahoo", "p1")).resolves.toBeNull();
   });
 
-  it("getAccountByIdentity rethrows other failures", async () => {
-    accounts.getByIdentity.mockResolvedValue({ ok: false, error: { errorType: "internal_server_error", status: 500, message: "x" } });
-    const { getAccountByIdentity, SessionAuthorityError } = await loadClient();
+  it("maps an account error code to SessionAuthorityError with its HTTP status", async () => {
+    accounts.updateDisplayName.mockResolvedValue({ ok: false, error: { code: "account_unavailable", message: "gone" } });
+    accounts.getByIdentity.mockResolvedValue({ ok: false, error: { code: "caller_not_allowed", message: "no" } });
+    const { updateAccountDisplayName, getAccountByIdentity, SessionAuthorityError } = await loadClient();
 
-    await expect(getAccountByIdentity("yahoo", "p1")).rejects.toBeInstanceOf(SessionAuthorityError);
+    const unavailable = await updateAccountDisplayName("acc_1", "New").catch((e) => e);
+    expect(unavailable).toBeInstanceOf(SessionAuthorityError);
+    expect(unavailable).toMatchObject({ status: 409, errorType: "account_unavailable", message: "gone" });
+    // Other failures of getAccountByIdentity are rethrown, not turned into null.
+    await expect(getAccountByIdentity("yahoo", "p1")).rejects.toMatchObject({ status: 403, errorType: "caller_not_allowed" });
   });
 
   it("calls the matching Accounts methods", async () => {
-    accounts.register.mockResolvedValue({ ok: true, data: { account } });
-    accounts.updateDisplayName.mockResolvedValue({ ok: true, data: { account } });
-    accounts.delete.mockResolvedValue({ ok: true, data: {} });
+    accounts.register.mockResolvedValue({ ok: true, value: account });
+    accounts.updateDisplayName.mockResolvedValue({ ok: true, value: account });
+    accounts.delete.mockResolvedValue({ ok: true, value: null });
     const { createAccount, updateAccountDisplayName, deleteAccount } = await loadClient();
 
     await createAccount("yahoo", "p1");
@@ -102,7 +107,7 @@ describe("session-authority client on Cloudflare Workers", () => {
     delete workersEnv.SESSIONS;
     const { validateSession } = await loadClient();
 
-    await expect(validateSession("s1")).rejects.toThrow("Missing session-authority Service Bindings");
+    await expect(validateSession("s1")).rejects.toThrow("Missing Service Bindings");
     expect(fetch).not.toHaveBeenCalled();
   });
 });
