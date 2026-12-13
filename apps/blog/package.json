@@ -32,6 +32,7 @@
     "vinext": "^1.4.7"
   },
   "devDependencies": {
+    "@blog/contracts": "workspace:*",
     "@cloudflare/vite-plugin": "^1.70.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

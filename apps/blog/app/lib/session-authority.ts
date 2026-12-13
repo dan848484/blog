@@ -1,19 +1,7 @@
 import "server-only";
+import type { AccountErrorCode, AccountResult, AccountRpc } from "@blog/contracts/account";
 
-export type AccountState = "onboarding" | "active" | "suspended" | "deleted";
-
-export type Account = {
-  accountId: string;
-  state: AccountState;
-  displayName: string | null;
-  createdAt: string;
-  updatedAt: string;
-  activatedAt: string | null;
-  deletedAt: string | null;
-  lastLoginAt: string | null;
-};
-
-// Shapes of the Service Bindings to session-authority (apps/session-authority/src/rpc.ts is the source of truth).
+// Shape of the Sessions Service Binding (apps/session-authority/src/rpc.ts is the source of truth).
 type RpcResult<T> = { ok: true; data: T } | { ok: false; error: { errorType: string; status: number; message: string } };
 
 type SessionsBinding = {
@@ -22,14 +10,7 @@ type SessionsBinding = {
   logout(sessionId: string): Promise<RpcResult<Record<string, never>>>;
 };
 
-type AccountsBinding = {
-  getByIdentity(provider: string, providerUserId: string): Promise<RpcResult<{ account: Account }>>;
-  register(provider: string, providerUserId: string): Promise<RpcResult<{ account: Account }>>;
-  updateDisplayName(accountId: string, displayName: string): Promise<RpcResult<{ account: Account }>>;
-  delete(accountId: string): Promise<RpcResult<Record<string, never>>>;
-};
-
-type Bindings = { sessions: SessionsBinding; accounts: AccountsBinding };
+type Bindings = { sessions: SessionsBinding; accounts: AccountRpc };
 
 export class SessionAuthorityError extends Error {
   status: number;
@@ -53,10 +34,10 @@ const getBindings = async (): Promise<Bindings> => {
   }
 
   const { env } = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ "cloudflare:workers")) as {
-    env: { SESSIONS?: SessionsBinding; ACCOUNTS?: AccountsBinding };
+    env: { SESSIONS?: SessionsBinding; ACCOUNTS?: AccountRpc };
   };
   if (!env.SESSIONS || !env.ACCOUNTS) {
-    throw new Error("Missing session-authority Service Bindings (SESSIONS, ACCOUNTS) on Cloudflare Workers");
+    throw new Error("Missing Service Bindings (SESSIONS, ACCOUNTS) on Cloudflare Workers");
   }
 
   return { sessions: env.SESSIONS, accounts: env.ACCOUNTS };
@@ -71,6 +52,22 @@ const unwrapRpcResult = <T>(result: RpcResult<T>) => {
 
 const callSessionAuthority = async <T>(rpc: (bindings: Bindings) => Promise<RpcResult<T>>) => {
   return unwrapRpcResult(await rpc(await getBindings()));
+};
+
+// The one place that maps account Worker error codes to HTTP statuses.
+const ACCOUNT_ERROR_STATUS: Record<AccountErrorCode, number> = {
+  invalid_argument: 400,
+  caller_not_allowed: 403,
+  account_not_found: 404,
+  account_unavailable: 409,
+};
+
+const callAccount = async <T>(rpc: (accounts: AccountRpc) => Promise<AccountResult<T>>) => {
+  const result = await rpc((await getBindings()).accounts);
+  if (!result.ok) {
+    throw new SessionAuthorityError(ACCOUNT_ERROR_STATUS[result.error.code], result.error.code, result.error.message);
+  }
+  return result.value;
 };
 
 export const getSessionTtlSec = () => {
@@ -90,7 +87,7 @@ const isAccountNotFound = (error: unknown) =>
 
 export const getAccountByIdentity = async (provider: string, providerUserId: string) => {
   try {
-    return await callSessionAuthority((bindings) => bindings.accounts.getByIdentity(provider, providerUserId));
+    return { account: await callAccount((accounts) => accounts.getByIdentity(provider, providerUserId)) };
   } catch (error) {
     if (isAccountNotFound(error)) {
       return null;
@@ -100,7 +97,7 @@ export const getAccountByIdentity = async (provider: string, providerUserId: str
 };
 
 export const createAccount = async (provider: string, providerUserId: string) => {
-  return callSessionAuthority((bindings) => bindings.accounts.register(provider, providerUserId));
+  return { account: await callAccount((accounts) => accounts.register(provider, providerUserId)) };
 };
 
 export const createSession = async (userId: string) => {
@@ -117,9 +114,9 @@ export const logoutSession = async (sessionId: string) => {
 };
 
 export const updateAccountDisplayName = async (accountId: string, displayName: string) => {
-  return callSessionAuthority((bindings) => bindings.accounts.updateDisplayName(accountId, displayName));
+  return { account: await callAccount((accounts) => accounts.updateDisplayName(accountId, displayName)) };
 };
 
 export const deleteAccount = async (accountId: string) => {
-  return callSessionAuthority((bindings) => bindings.accounts.delete(accountId));
+  await callAccount((accounts) => accounts.delete(accountId));
 };
