@@ -1,0 +1,71 @@
+name: Deploy account
+
+# main -> prod Worker `account` (--env prod), develop -> dev Worker `account-dev` (no --env).
+# workflow_dispatch picks the target from the selected ref (github.ref); anything other than refs/heads/main or
+# refs/heads/develop (other branches, tags) fails.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - .github/workflows/deploy-account.yml
+      - apps/account/**
+      - packages/contracts/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+
+concurrency:
+  group: deploy-account-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Verify deploy branch
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop'
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::Deploy is only supported from main (prod) or develop (dev), got $REF"
+          exit 1
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check account
+        run: pnpm --dir apps/account run typecheck
+
+      - name: Run account tests
+        run: pnpm --dir apps/account test
+
+      - name: Deploy account (prod)
+        if: github.ref == 'refs/heads/main'
+        run: pnpm --dir apps/account run deploy
+
+      # No --env: the top-level Wrangler config is the dev Worker `account-dev`.
+      - name: Deploy account (dev)
+        if: github.ref == 'refs/heads/develop'
+        run: pnpm --dir apps/account exec wrangler deploy --keep-vars
