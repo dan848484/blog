@@ -12,6 +12,8 @@ export interface BlogImageProps {
   hideShadow?: boolean;
   priority?: boolean;
   loading?: "lazy" | "eager";
+  // Set at build time (scripts/reaction-blocks.mjs) so that reactions can be attached to this block.
+  "data-block-key"?: string;
 }
 
 const DEFAULT_IMAGE_WIDTH = 3020;
@@ -42,7 +44,7 @@ export function BlogImage(props: BlogImageProps) {
   const normalizedHeight = normalizeDimension(height, DEFAULT_IMAGE_HEIGHT, "height", src);
 
   return (
-    <figure className="mx-auto my-6 w-fit">
+    <figure className="mx-auto my-6 w-fit" data-block-key={props["data-block-key"]}>
       <div
         className={
           "relative rounded-xl border border-neutral-200 bg-white p-3  dark:border-neutral-800 dark:bg-neutral-900 " +

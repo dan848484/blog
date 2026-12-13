@@ -4,6 +4,8 @@ import { BlogImage, BlogImageProps } from "./blog-image";
 
 export interface BlogImageCarouselProps {
   images: BlogImageProps[];
+  // Set at build time (scripts/reaction-blocks.mjs) so that reactions can be attached to this block.
+  "data-block-key"?: string;
 }
 
 // Initially only the current slide and its neighbours (wrapping at the ends) are mounted, to keep the initial
@@ -30,7 +32,7 @@ function runWhenIdle(callback: () => void) {
   return () => window.clearTimeout(id);
 }
 
-export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
+export function BlogImageCarousel({ images, "data-block-key": blockKey }: BlogImageCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [interacted, setInteracted] = useState(false);
   const [backgroundLoadStarted, setBackgroundLoadStarted] = useState(false);
@@ -138,7 +140,7 @@ export function BlogImageCarousel({ images }: BlogImageCarouselProps) {
   }
 
   return (
-    <div className="relative mx-auto my-8 w-full max-w-4xl">
+    <div className="relative mx-auto my-8 w-full max-w-4xl" data-block-key={blockKey}>
       {/* Main carousel container with liquid glass effect */}
       <div
         className="relative overflow-hidden rounded-2xl select-none"
