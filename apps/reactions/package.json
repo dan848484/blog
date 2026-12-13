@@ -8,7 +8,13 @@
 		"cf-typegen": "wrangler types",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json"
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
+		"db:migrations:list:local": "wrangler d1 migrations list reactions-dev --local",
+		"db:migrations:apply:local": "wrangler d1 migrations apply reactions-dev --local",
+		"db:migrations:list:remote": "wrangler d1 migrations list reactions-dev --remote",
+		"db:migrations:apply:remote": "wrangler d1 migrations apply reactions-dev --remote",
+		"db:migrations:list:remote:prod": "wrangler d1 migrations list reactions-prod --remote --env prod",
+		"db:migrations:apply:remote:prod": "wrangler d1 migrations apply reactions-prod --remote --env prod"
 	},
 	"devDependencies": {
 		"@blog/contracts": "workspace:*",
