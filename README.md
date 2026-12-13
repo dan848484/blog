@@ -2,7 +2,7 @@
 
 Source of [dan-dev.me](https://dan-dev.me), a personal tech blog with a small member area (sign in with Yahoo! JAPAN ID, set a display name).
 
-It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a separate Worker that owns sessions and accounts. The blog used to run on Vercel; that deployment was deleted when the migration finished (Stage 6, 2026-12-13).
+It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a separate Worker that owns sessions and accounts.
 
 ## Architecture
 
