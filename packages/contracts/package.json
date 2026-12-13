@@ -1,0 +1,9 @@
+{
+	"name": "@blog/contracts",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./account": "./src/account.ts"
+	}
+}
