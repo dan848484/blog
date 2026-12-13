@@ -65,11 +65,11 @@ function slugify(str) {
 }
 
 function createHeading(level) {
-  const Heading = ({ children }) => {
+  const Heading = ({ children, "data-block-key": blockKey }) => {
     let slug = slugify(children);
     return React.createElement(
       `h${level}`,
-      { id: slug },
+      { id: slug, "data-block-key": blockKey },
       [
         React.createElement("a", {
           href: `#${slug}`,
