@@ -1,6 +1,14 @@
-// session-authority has a single HMAC client (ops-tool). Production allows it only on /session/debug;
-// the integration tests reuse it as the caller of every route so the handlers can be exercised over HTTP.
-export const OPS_TOOL_PRODUCTION_ALLOWED_ROUTES = ['/session/debug'] as const;
+// session-authority has a single HMAC client (ops-tool). The production value of
+// SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES (a plain_text var, checked on Cloudflare 2026-12-13) is below.
+// The integration tests reuse ops-tool as the caller of every route so the handlers can be exercised over HTTP.
+export const OPS_TOOL_PRODUCTION_ALLOWED_ROUTES = [
+	'/session/create',
+	'/session/validate',
+	'/session/logout',
+	'/session/debug',
+	'/ops/accounts',
+	'/ops/accounts/*',
+] as const;
 
 export const TEST_AUTH_CLIENT_CONFIGS = {
 	'ops-tool': {

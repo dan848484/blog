@@ -63,26 +63,37 @@ describe('session-authority integration', () => {
 			await expectError(response, 401, 'auth_invalid_timestamp');
 		});
 
-		// The integration env lets ops-tool call every route, so the 403 checks run authenticateAndAuthorize
-		// against the production allow-list (/session/debug only), the same way the Worker would.
+		// The integration env lets ops-tool call every route, so these checks run authenticateAndAuthorize
+		// against the production allow-list, the same way the Worker would.
+		const productionEnv = () => ({
+			...env,
+			SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES: OPS_TOOL_PRODUCTION_ALLOWED_ROUTES.join(','),
+		});
+		const authenticateAs = async (method: string, pathname: string) => {
+			const headers = await createSignedHeaders({ method, pathname, rawBody: '' });
+			const request = new Request(`https://example.com${pathname}`, { method, headers });
+			return authenticateAndAuthorize(request, productionEnv(), pathname, '');
+		};
+
+		it.each([
+			['GET', '/accounts/yahoo/test-sub'],
+			['POST', '/accounts'],
+			['PUT', '/accounts/acc-1'],
+			['DELETE', '/accounts/acc-1'],
+		])('returns 403 when ops-tool calls %s %s under its production allow-list', async (method, pathname) => {
+			await expect(authenticateAs(method, pathname)).rejects.toMatchObject({
+				status: 403,
+				errorType: 'auth_client_not_allowed',
+			});
+		});
+
 		it.each([
 			['POST', '/session/create'],
 			['POST', '/session/validate'],
 			['POST', '/session/logout'],
-			['GET', '/accounts/yahoo/test-sub'],
-			['POST', '/accounts'],
-		])('returns 403 when ops-tool calls %s %s under its production allow-list', async (method, pathname) => {
-			const productionEnv = {
-				...env,
-				SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES: OPS_TOOL_PRODUCTION_ALLOWED_ROUTES.join(','),
-			};
-			const headers = await createSignedHeaders({ method, pathname, rawBody: '' });
-			const request = new Request(`https://example.com${pathname}`, { method, headers });
-
-			await expect(authenticateAndAuthorize(request, productionEnv, pathname, '')).rejects.toMatchObject({
-				status: 403,
-				errorType: 'auth_client_not_allowed',
-			});
+			['POST', '/session/debug'],
+		])('allows ops-tool to call %s %s under its production allow-list', async (method, pathname) => {
+			await expect(authenticateAs(method, pathname)).resolves.toMatchObject({ clientId: 'ops-tool' });
 		});
 
 		it('returns 401 when the client is unknown', async () => {

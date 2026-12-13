@@ -33,7 +33,7 @@ Because deploys use `--keep-vars`, Cloudflare Dashboard or prior `wrangler`-mana
 Configure these plain-text vars on the production Worker:
 
 - `SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID`
-- `SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES` — should be `/session/debug` only. Account listing/hard-delete no longer live behind an HTTP endpoint; they run from `blog-ops-tool` directly against D1.
+- `SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES` — production value (checked 2026-12-13): `/session/create,/session/validate,/session/logout,/session/debug,/ops/accounts,/ops/accounts/*`. `/ops/accounts` is not a route in this Worker's code (account listing/hard-delete run from `blog-ops-tool` directly against D1), so it currently allows nothing; the account routes (`/accounts`, `/accounts/*`) are not allowed for `ops-tool`.
 
 Configure these secrets on the production Worker:
 
