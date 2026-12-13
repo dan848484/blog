@@ -27,11 +27,12 @@
     { "pattern": "dan-dev.me", "custom_domain": true },
     { "pattern": "www.dan-dev.me", "custom_domain": true }
   ],
-  // Service Bindings (Workers RPC): sessions in session-authority, accounts in the account Worker.
+  // Service Bindings (Workers RPC): sessions in session-authority, accounts in the account Worker, reactions in the reactions Worker.
   // `props.caller` is checked by each Worker's allow-list.
   "services": [
     { "binding": "SESSIONS", "service": "session-authority", "entrypoint": "Sessions", "props": { "caller": "blog" } },
-    { "binding": "ACCOUNTS", "service": "account", "entrypoint": "Accounts", "props": { "caller": "blog" } }
+    { "binding": "ACCOUNTS", "service": "account", "entrypoint": "Accounts", "props": { "caller": "blog" } },
+    { "binding": "REACTIONS", "service": "reactions", "entrypoint": "Reactions", "props": { "caller": "blog" } }
   ],
   "vars": {
     // www, not the apex: the callback registered with Yahoo! is on www. proxy.ts then 301s it to the apex.
@@ -50,7 +51,8 @@
       // `services` is not inherited by env.dev; point at the dev Worker explicitly.
       "services": [
         { "binding": "SESSIONS", "service": "session-authority-dev", "entrypoint": "Sessions", "props": { "caller": "blog" } },
-        { "binding": "ACCOUNTS", "service": "account-dev", "entrypoint": "Accounts", "props": { "caller": "blog" } }
+        { "binding": "ACCOUNTS", "service": "account-dev", "entrypoint": "Accounts", "props": { "caller": "blog" } },
+        { "binding": "REACTIONS", "service": "reactions-dev", "entrypoint": "Reactions", "props": { "caller": "blog" } }
       ],
       "vars": {
         // blog-dev's own callback, registered with Yahoo! (same application as prod). Previews cannot log in.
