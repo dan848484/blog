@@ -108,7 +108,7 @@ describe('RPC entrypoints', () => {
 		});
 
 		it('returns 404 for an unknown account and 401 for an unknown session', async () => {
-			expectFailure(await rpc.RPC_SESSIONS_AS_BLOG.create('missing-user', 60), 404, 'account_not_found');
+			expectFailure(await rpc.RPC_SESSIONS_AS_BLOG.create('missing-account', 60), 404, 'account_not_found');
 			expectFailure(await rpc.RPC_SESSIONS_AS_BLOG.validate(crypto.randomUUID()), 401, 'session_not_found');
 		});
 
