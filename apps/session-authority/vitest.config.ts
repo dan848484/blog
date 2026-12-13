@@ -9,7 +9,7 @@ export default defineWorkersConfig({
 		include: ['test/intergration-test/**/*.test.ts', 'test/unit-test/**/*.test.ts'],
 		poolOptions: {
 			workers: {
-				// Both integration files reset the same D1 database (isolatedStorage is off), so they must run one after another.
+				// Both integration files share the Durable Object storage (isolatedStorage is off), so they run one after another.
 				singleWorker: true,
 				isolatedStorage: false,
 				miniflare: {
@@ -20,9 +20,7 @@ export default defineWorkersConfig({
 					serviceBindings: {
 						ACCOUNTS: { name: 'fake-account', entrypoint: 'Accounts', props: { caller: 'session-authority' } },
 						RPC_SESSIONS_AS_BLOG: { name: kCurrentWorker, entrypoint: 'Sessions', props: { caller: 'blog' } },
-						RPC_ACCOUNTS_AS_BLOG: { name: kCurrentWorker, entrypoint: 'Accounts', props: { caller: 'blog' } },
 						RPC_SESSIONS_AS_OTHER: { name: kCurrentWorker, entrypoint: 'Sessions', props: { caller: 'other' } },
-						RPC_ACCOUNTS_AS_OTHER: { name: kCurrentWorker, entrypoint: 'Accounts', props: { caller: 'other' } },
 						RPC_SESSIONS_NO_PROPS: { name: kCurrentWorker, entrypoint: 'Sessions' },
 					},
 				},
