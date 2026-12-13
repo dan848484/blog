@@ -1,4 +1,5 @@
 import { encodeBase64Url as base64UrlEncode } from "app/api/utils";
+import { buildRelayState, isPreviewHost, isRelayEnabled } from "app/lib/preview-login-relay";
 import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 
@@ -40,7 +41,7 @@ async function resolveYahooAuthEndpoint() {
   return null;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!yahooClientId || !yahooRedirectUri) {
     return NextResponse.json({ error: "Missing Yahoo OAuth configuration" }, { status: 500 });
   }
@@ -49,7 +50,13 @@ export async function GET() {
   if (!authorizationEndpoint) {
     return NextResponse.json({ error: "Failed to resolve IdP's authorization endpoint" }, { status: 500 });
   }
-  const state = base64UrlEncode(randomBytes(32));
+  const random = base64UrlEncode(randomBytes(32));
+  const requestHost = new URL(request.url).host;
+  // On a PR preview, remember the preview host in `state` so the dev callback can relay back to it.
+  const state =
+    isRelayEnabled(process.env.PREVIEW_LOGIN_RELAY_ENABLED) && isPreviewHost(requestHost)
+      ? buildRelayState(random, requestHost)
+      : random;
   const nonce = base64UrlEncode(randomBytes(32));
   const codeVerifier = base64UrlEncode(randomBytes(32));
   const codeChallenge = createCodeChallenge(codeVerifier);
