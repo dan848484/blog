@@ -1,5 +1,7 @@
 # Server-to-Server Authentication
 
+> **Implementation status (checked 2026-12-13):** Partly superseded. The HMAC scheme is implemented (`apps/session-authority/src/auth.ts`) and still serves callers outside Cloudflare, such as the ops tool and the blog's non-Workers fallback. Callers on Workers use Service Bindings instead: see [Service Binding Authentication](../20261124_service_binding_authentication/index.md). The Vercel-hosted blog described below no longer exists in production.
+
 ## Context
 
 `session-authority` is a Cloudflare Worker that exposes session APIs such as:

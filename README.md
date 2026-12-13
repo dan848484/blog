@@ -72,7 +72,7 @@ Each document starts with its implementation status.
 
 | Document | Topic |
 | --- | --- |
-| [Session management](docs/design-doc/20260120_session_management/index.md) | Cookie sessions kept in a Durable Object |
+| [Session management](docs/design-doc/20260120_session_management/index.md) | Cookie-based sessions (browser to blog) |
 | [Server-to-server authentication](docs/design-doc/20260318_server_to_server_authentication/index.md) | HMAC request signing between services |
 | [Account registration](docs/design-doc/20260426_account_registration/index.md) | Account lifecycle and D1 topology |
 | [Image optimization](docs/design-doc/20261123_image_optimization/index.md) | Options for serving optimized images from R2 |

@@ -1,5 +1,7 @@
 # Session Management
 
+> **Implementation status (checked 2026-12-13):** Implemented. Cookie sessions are live (`session_id` cookie, `SessionsDO` in `apps/session-authority`). The JWT idea for backend-to-backend calls was not adopted: see [Server-to-Server Authentication](../20260318_server_to_server_authentication/index.md).
+
 ## Status
 
 What is the status, such as proposed, accepted, rejected, deprecated, superseded, etc.?

@@ -1,5 +1,7 @@
 # Observability
 
+> **Implementation status (checked 2026-12-13):** Partly implemented. `observability` is enabled in `wrangler.jsonc` of both Workers, and the Vercel analytics packages are gone from `apps/blog`. Whether the rest (Web Analytics, alerts, the logging-level change) was done cannot be confirmed from this repository. Pricing facts date from 2026-11-23.
+
 ## Status
 
 proposed
