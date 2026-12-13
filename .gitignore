@@ -16,7 +16,6 @@
 # Local ENV files
 **/.env*.local
 
-.vercel
 
 **/.next/
 *.tsbuildinfo

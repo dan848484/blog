@@ -1,5 +1,7 @@
 # Migrate the Blog from Vercel to Cloudflare Workers
 
+> **Implementation status (checked 2026-12-13):** Stage 6 complete (2026-12-13). Vercel deleted. The body below is the historical plan and is not rewritten.
+
 ## Status
 
 Proposed.
