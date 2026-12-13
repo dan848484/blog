@@ -1,5 +1,4 @@
-import { ensureAccountExists, updateAccountLastLoginAt } from '../domain/accounts.service';
-import { BadRequestError, HttpError, InternalServerError, NotFoundError, UnauthorizedError } from '../errors';
+import { BadRequestError, ForbiddenError, HttpError, InternalServerError, NotFoundError, UnauthorizedError } from '../errors';
 import { type ApiFailure, type ApiSuccess, type CreateSessionInput, type DebugSessionInput, type Env, type LogoutSessionInput, type RouteParams, type SessionRecord, type ValidateSessionInput } from '../types';
 import { getSessionStub, parseJsonString } from '../utils';
 import { jsonHeaders } from './shared';
@@ -12,7 +11,24 @@ export const createSessionHandler = async (_request: Request, env: Env, rawBody:
 	if (!Number.isFinite(body.ttlSec) || body.ttlSec <= 0) {
 		throw new BadRequestError('ttlSec must be a positive number', 'ttl_sec_invalid');
 	}
-	await ensureAccountExists(env, body.userId);
+
+	// The account Worker checks that the account exists and is usable, then records the login.
+	// An RPC that throws (account Worker or D1 down) is not caught here: index.ts logs it and answers 500.
+	const login = await env.ACCOUNTS.recordLogin(body.userId);
+	if (!login.ok) {
+		switch (login.error.code) {
+			case 'account_not_found':
+				throw new NotFoundError('Account not found', 'account_not_found');
+			case 'account_unavailable':
+				throw new ForbiddenError('Account is not available', 'account_unavailable');
+			case 'invalid_argument':
+				throw new BadRequestError('userId is required', 'user_id_required');
+			default:
+				// caller_not_allowed means the ACCOUNTS binding is misconfigured: a bug, not a client error.
+				console.error('Account Worker rejected recordLogin', login.error.code);
+				throw new InternalServerError('Failed to record login', 'internal_server_error');
+		}
+	}
 
 	const sessionId = crypto.randomUUID();
 	const stub = getSessionStub(sessionId, env);
@@ -27,21 +43,6 @@ export const createSessionHandler = async (_request: Request, env: Env, rawBody:
 	}
 
 	const payload = await createRes.json<ApiSuccess<{ userId: string; exp: number }>>();
-	try {
-		await updateAccountLastLoginAt(env, body.userId);
-	} catch (error) {
-		try {
-			const deleteRes = await stub.fetch('https://sessions/delete', { method: 'POST' });
-			if (!deleteRes.ok) {
-				console.error('Failed to delete session after last login update failure', await deleteRes.text());
-			}
-		} catch (deleteError) {
-			console.error('Failed to delete session after last login update failure', deleteError);
-		}
-
-		console.error('Failed to update account last login time', error);
-		throw new InternalServerError('Failed to update account last login time', 'account_last_login_update_failed');
-	}
 
 	return new Response(JSON.stringify({ data: { sessionId, exp: payload.data.exp } }, null, 2), {
 		status: 201,

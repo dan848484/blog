@@ -192,7 +192,6 @@ export const createSession = async (
 		ttlSec: 60,
 		...overrides,
 	};
-	await env.ACCOUNTS_DB.prepare(`INSERT OR IGNORE INTO users (public_id, state) VALUES (?, 'active')`).bind(body.userId).run();
 
 	const response = await post<CreateSessionResponse>(
 		'/session/create',

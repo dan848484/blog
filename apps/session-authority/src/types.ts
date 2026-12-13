@@ -1,3 +1,4 @@
+import type { AccountRpc } from '@blog/contracts/account';
 import type { ReplayGuardDO } from './replay-guard-do';
 import type { SessionsDO } from './sessions-do';
 
@@ -59,7 +60,7 @@ export type ErrorType =
 	| 'display_name_required'
 	| 'account_not_found'
 	| 'account_deleted'
-	| 'account_last_login_update_failed'
+	| 'account_unavailable'
 	| 'account_registration_failed'
 	| 'method_not_allowed'
 	| 'auth_headers_missing'
@@ -104,6 +105,7 @@ export type DeleteAccountResponse = ApiResponse<Record<string, never>>;
 
 export interface Env {
 	ACCOUNTS_DB: D1Database;
+	ACCOUNTS: AccountRpc;
 	SESSIONS: DurableObjectNamespace<SessionsDO>;
 	REPLAY_GUARD: DurableObjectNamespace<ReplayGuardDO>;
 	SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID: string;

@@ -98,6 +98,9 @@ importers:
 
   apps/session-authority:
     devDependencies:
+      '@blog/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@cloudflare/vitest-pool-workers':
         specifier: ^0.8.53
         version: 0.8.71(@vitest/runner@3.2.4)(@vitest/snapshot@3.2.4)(vitest@3.2.4(@types/debug@4.1.13)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.8.4))

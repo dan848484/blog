@@ -11,6 +11,7 @@
 		"test:watch": "vitest"
 	},
 	"devDependencies": {
+		"@blog/contracts": "workspace:*",
 		"@cloudflare/vitest-pool-workers": "^0.8.53",
 		"typescript": "^5.5.2",
 		"vitest": "^3.2.4",

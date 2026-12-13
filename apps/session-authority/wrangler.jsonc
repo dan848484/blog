@@ -36,9 +36,27 @@
 			"database_id": "13e990bb-368c-43f1-a40b-74a34d80ae56",
 		},
 	],
+	// Service Binding to the account Worker (Workers RPC). `props.caller` is checked by its allow-list.
+	"services": [
+		{
+			"binding": "ACCOUNTS",
+			"service": "account-dev",
+			"entrypoint": "Accounts",
+			"props": { "caller": "session-authority" },
+		},
+	],
 	"env": {
 		"prod": {
 			"name": "session-authority",
+			// `services` is not inherited by env.prod; point at the production Worker explicitly.
+			"services": [
+				{
+					"binding": "ACCOUNTS",
+					"service": "account",
+					"entrypoint": "Accounts",
+					"props": { "caller": "session-authority" },
+				},
+			],
 			"durable_objects": {
 				"bindings": [
 					{

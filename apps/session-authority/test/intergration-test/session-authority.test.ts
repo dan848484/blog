@@ -222,10 +222,6 @@ describe('session-authority integration', () => {
 
 			expect(payload.sessionId).not.toHaveLength(0);
 			expect(payload.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
-			const account = await env.ACCOUNTS_DB.prepare(`SELECT last_login_at FROM users WHERE public_id = ?`)
-				.bind('user-1')
-				.first<{ last_login_at: string | null }>();
-			expect(account?.last_login_at).toEqual(expect.any(String));
 		});
 
 		it('returns 404 when account does not exist', async () => {
@@ -233,22 +229,12 @@ describe('session-authority integration', () => {
 			await expectError(response, 404, 'account_not_found');
 		});
 
-		it('deletes the created session when last login update fails', async () => {
-			const userId = 'last-login-update-failure';
-			await env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'active')`).bind(userId).run();
-			await env.ACCOUNTS_DB.prepare(
-				`CREATE TRIGGER fail_last_login_update
-				 BEFORE UPDATE OF last_login_at ON users
-				 BEGIN
-				     SELECT RAISE(FAIL, 'forced last login update failure');
-				 END`,
-			).run();
-
+		it('returns 403 account_unavailable for a deleted account and creates no session', async () => {
 			const sessionId = crypto.randomUUID();
 			const randomUuidSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue(sessionId);
 			try {
-				const response = await post('/session/create', { userId, ttlSec: 60 });
-				await expectError(response, 500, 'account_last_login_update_failed');
+				const response = await post('/session/create', { userId: 'deleted-account', ttlSec: 60 });
+				await expectError(response, 403, 'account_unavailable');
 
 				// The mocked UUID was also this request's nonce; restore it so the debug call signs with a fresh one.
 				randomUuidSpy.mockRestore();
@@ -256,7 +242,6 @@ describe('session-authority integration', () => {
 				await expectError(debug.response, 404, 'session_not_found');
 			} finally {
 				randomUuidSpy.mockRestore();
-				await env.ACCOUNTS_DB.prepare(`DROP TRIGGER IF EXISTS fail_last_login_update`).run();
 			}
 		});
 
@@ -538,26 +523,15 @@ describe('session-authority integration', () => {
 			}
 		});
 
-		it('logs 5xx HttpError with console.error', async () => {
-			const userId = 'error-logging-5xx';
-			await env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'active')`).bind(userId).run();
-			await env.ACCOUNTS_DB.prepare(
-				`CREATE TRIGGER fail_last_login_update
-				 BEFORE UPDATE OF last_login_at ON users
-				 BEGIN
-				     SELECT RAISE(FAIL, 'forced last login update failure');
-				 END`,
-			).run();
+		it('answers 500 and logs console.error when the account Worker throws', async () => {
 			const spies = spyConsole();
 			try {
-				await expectError(await post('/session/create', { userId, ttlSec: 60 }), 500, 'account_last_login_update_failed');
-				// session.handler.ts logs its own strings; only index.ts passes the HttpError itself.
-				expect(spies.error).toHaveBeenCalledWith(expect.objectContaining({ name: 'InternalServerError', status: 500 }));
+				await expectError(await post('/session/create', { userId: 'throw-account', ttlSec: 60 }), 500, 'internal_server_error');
+				expect(spies.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'forced account Worker failure' }));
 				expect(spies.warn).not.toHaveBeenCalled();
 			} finally {
 				spies.error.mockRestore();
 				spies.warn.mockRestore();
-				await env.ACCOUNTS_DB.prepare(`DROP TRIGGER IF EXISTS fail_last_login_update`).run();
 			}
 		});
 
@@ -584,7 +558,6 @@ describe('session-authority integration', () => {
 
 		it('logs non-HttpError exceptions (500) with console.error', async () => {
 			const userId = 'error-logging-unexpected';
-			await env.ACCOUNTS_DB.prepare(`INSERT INTO users (public_id, state) VALUES (?, 'active')`).bind(userId).run();
 			const rawBody = JSON.stringify({ userId, ttlSec: 60 });
 			const headers = await createSignedHeaders({ method: 'POST', pathname: '/session/create', rawBody, nonce: 'error-logging-nonce' });
 			const spies = spyConsole();
