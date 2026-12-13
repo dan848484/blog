@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ArticleSkeleton } from "app/components/article-skeleton";
 import { CustomMDX } from "app/components/mdx";
+import { ArticleReactions } from "app/components/reactions/article-reactions";
 import { formatDate, getBlogPosts } from "app/blog/utils";
 import { baseUrl } from "app/sitemap";
 
@@ -88,6 +89,8 @@ export default async function Blog({ params }) {
           <CustomMDX slug={post.slug} />
         </Suspense>
       </article>
+      {/* Loaded in the browser after the article has rendered; the article never waits for it. */}
+      <ArticleReactions articleId={post.metadata.id} />
     </section>
   );
 }
