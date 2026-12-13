@@ -18,6 +18,15 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
     },
   ],
+  // Writes: 30 per minute per account (the limiter is skipped when this binding is absent).
+  // A namespace_id is a number we choose, unique in the Cloudflare account: dev and prod must differ.
+  "ratelimits": [
+    {
+      "name": "WRITE_LIMITER",
+      "namespace_id": "2026121401",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   // Service Binding to the account Worker (Workers RPC). `props.caller` is checked by its allow-list.
   "services": [
     {
@@ -30,6 +39,13 @@
   "env": {
     "prod": {
       "name": "reactions",
+      "ratelimits": [
+        {
+          "name": "WRITE_LIMITER",
+          "namespace_id": "2026121402",
+          "simple": { "limit": 30, "period": 60 },
+        },
+      ],
       // `services` is not inherited by env.prod; point at the production Worker explicitly.
       "services": [
         {

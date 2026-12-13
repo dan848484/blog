@@ -2,7 +2,7 @@ import type { AccountRpc } from '@blog/contracts/account';
 import type { ManifestBlock, ReactionsErrorCode, ReactionsResult, ReactionsRpc } from '@blog/contracts/reactions';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { registerManifest } from './blocks/blocks.service';
-import { getArticleReactions } from './reactions/reactions.service';
+import { addReaction, getArticleReactions, removeReaction, type ReactionsDeps } from './reactions/reactions.service';
 
 // The caller name comes from `props` in the caller's Service Binding.
 export type CallerProps = { caller?: string };
@@ -10,6 +10,8 @@ export type CallerProps = { caller?: string };
 // Per-method allow-list.
 const ALLOWED_CALLERS: Record<keyof ReactionsRpc, readonly string[]> = {
 	getArticleReactions: ['blog'],
+	addReaction: ['blog'],
+	removeReaction: ['blog'],
 	registerManifest: ['blog'],
 };
 
@@ -37,9 +39,14 @@ const isManifest = (blocks: unknown): blocks is ManifestBlock[] => {
 };
 
 export class Reactions extends WorkerEntrypoint<Env, CallerProps> implements ReactionsRpc {
-	// The generated `Env` types the binding as an untyped Service; the RPC types come from the contract.
-	private accounts() {
-		return this.env.ACCOUNTS as unknown as AccountRpc;
+	private reactionsDeps(): ReactionsDeps {
+		return {
+			db: this.env.REACTIONS_DB,
+			// The generated `Env` types the binding as an untyped Service; the RPC types come from the contract.
+			accounts: this.env.ACCOUNTS as unknown as AccountRpc,
+			writeLimiter: this.env.WRITE_LIMITER,
+			now: () => new Date().toISOString(),
+		};
 	}
 
 	// Checks the caller, then runs the call. Expected failures come back as values.
@@ -63,9 +70,17 @@ export class Reactions extends WorkerEntrypoint<Env, CallerProps> implements Rea
 
 	getArticleReactions(articleId: string, manifestHash: string, viewerAccountId: string | null) {
 		const valid = isId(articleId) && isId(manifestHash) && (viewerAccountId === null || isId(viewerAccountId));
-		return this.guarded('getArticleReactions', valid, () =>
-			getArticleReactions({ db: this.env.REACTIONS_DB, accounts: this.accounts() }, articleId, manifestHash, viewerAccountId),
-		);
+		return this.guarded('getArticleReactions', valid, () => getArticleReactions(this.reactionsDeps(), articleId, manifestHash, viewerAccountId));
+	}
+
+	addReaction(articleId: string, blockKey: string, accountId: string, emoji: string) {
+		const valid = isId(articleId) && isId(blockKey) && isId(accountId) && typeof emoji === 'string';
+		return this.guarded('addReaction', valid, () => addReaction(this.reactionsDeps(), articleId, blockKey, accountId, emoji));
+	}
+
+	removeReaction(articleId: string, blockKey: string, accountId: string, emoji: string) {
+		const valid = isId(articleId) && isId(blockKey) && isId(accountId) && typeof emoji === 'string';
+		return this.guarded('removeReaction', valid, () => removeReaction(this.reactionsDeps(), articleId, blockKey, accountId, emoji));
 	}
 
 	registerManifest(articleId: string, manifestHash: string, blocks: ManifestBlock[]) {

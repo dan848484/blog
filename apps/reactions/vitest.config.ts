@@ -16,6 +16,8 @@ export default defineWorkersConfig(async () => {
 					isolatedStorage: false,
 					miniflare: {
 						bindings: { TEST_MIGRATIONS: migrations },
+						// The Rate Limiting binding of wrangler.jsonc is not picked up by this pool version, so it is declared here too.
+						ratelimits: { WRITE_LIMITER: { simple: { limit: 30, period: 60 } } },
 						// The account Worker is replaced by a stateless fake (see test/fake-account-worker.js).
 						workers: [{ name: 'fake-account', modules: true, scriptPath: path.join(__dirname, 'test/fake-account-worker.js') }],
 						// Self service bindings stand in for a caller Worker's Service Binding (props.caller).
