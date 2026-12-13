@@ -18,9 +18,27 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
     },
   ],
+  // Service Binding to the account Worker (Workers RPC). `props.caller` is checked by its allow-list.
+  "services": [
+    {
+      "binding": "ACCOUNTS",
+      "service": "account-dev",
+      "entrypoint": "Accounts",
+      "props": { "caller": "reactions" },
+    },
+  ],
   "env": {
     "prod": {
       "name": "reactions",
+      // `services` is not inherited by env.prod; point at the production Worker explicitly.
+      "services": [
+        {
+          "binding": "ACCOUNTS",
+          "service": "account",
+          "entrypoint": "Accounts",
+          "props": { "caller": "reactions" },
+        },
+      ],
       "workers_dev": false,
       "preview_urls": false,
       "observability": {

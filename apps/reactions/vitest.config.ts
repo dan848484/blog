@@ -16,8 +16,11 @@ export default defineWorkersConfig(async () => {
 					isolatedStorage: false,
 					miniflare: {
 						bindings: { TEST_MIGRATIONS: migrations },
+						// The account Worker is replaced by a stateless fake (see test/fake-account-worker.js).
+						workers: [{ name: 'fake-account', modules: true, scriptPath: path.join(__dirname, 'test/fake-account-worker.js') }],
 						// Self service bindings stand in for a caller Worker's Service Binding (props.caller).
 						serviceBindings: {
+							ACCOUNTS: { name: 'fake-account', entrypoint: 'Accounts', props: { caller: 'reactions' } },
 							RPC_AS_BLOG: { name: kCurrentWorker, entrypoint: 'Reactions', props: { caller: 'blog' } },
 							RPC_AS_OTHER: { name: kCurrentWorker, entrypoint: 'Reactions', props: { caller: 'other' } },
 							RPC_NO_PROPS: { name: kCurrentWorker, entrypoint: 'Reactions' },
