@@ -619,6 +619,9 @@ describe('session-authority integration', () => {
 		it('returns the account for an existing identity', async () => {
 			const created = await registerAccount({ provider: 'yahoo', provider_user_id: 'existing-sub' });
 			expect(created.response.status).toBe(201);
+			if (!('data' in created.payload)) {
+				throw new Error('Expected account success response');
+			}
 
 			const { response, payload } = await getAccountByIdentity('yahoo', 'existing-sub');
 			expect(response.status).toBe(200);
