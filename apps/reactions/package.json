@@ -1,0 +1,20 @@
+{
+	"name": "reactions",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "wrangler deploy --env prod --keep-vars",
+		"cf-typegen": "wrangler types",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json"
+	},
+	"devDependencies": {
+		"@blog/contracts": "workspace:*",
+		"@cloudflare/vitest-pool-workers": "^0.8.53",
+		"typescript": "^5.5.2",
+		"vitest": "^3.2.4",
+		"wrangler": "^4.60.0"
+	}
+}
