@@ -1,12 +1,15 @@
+import type { AccountRpc } from '@blog/contracts/account';
 import type { ManifestBlock, ReactionsErrorCode, ReactionsResult, ReactionsRpc } from '@blog/contracts/reactions';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { registerManifest } from './blocks/blocks.service';
+import { getArticleReactions } from './reactions/reactions.service';
 
 // The caller name comes from `props` in the caller's Service Binding.
 export type CallerProps = { caller?: string };
 
 // Per-method allow-list.
 const ALLOWED_CALLERS: Record<keyof ReactionsRpc, readonly string[]> = {
+	getArticleReactions: ['blog'],
 	registerManifest: ['blog'],
 };
 
@@ -34,6 +37,11 @@ const isManifest = (blocks: unknown): blocks is ManifestBlock[] => {
 };
 
 export class Reactions extends WorkerEntrypoint<Env, CallerProps> implements ReactionsRpc {
+	// The generated `Env` types the binding as an untyped Service; the RPC types come from the contract.
+	private accounts() {
+		return this.env.ACCOUNTS as unknown as AccountRpc;
+	}
+
 	// Checks the caller, then runs the call. Expected failures come back as values.
 	// An unexpected error is logged here (never with the arguments) and rethrown, so the caller sees a rejected promise.
 	private async guarded<T>(method: keyof ReactionsRpc, valid: boolean, run: () => Promise<ReactionsResult<T>>): Promise<ReactionsResult<T>> {
@@ -51,6 +59,13 @@ export class Reactions extends WorkerEntrypoint<Env, CallerProps> implements Rea
 			console.error({ caller, method }, error);
 			throw error;
 		}
+	}
+
+	getArticleReactions(articleId: string, manifestHash: string, viewerAccountId: string | null) {
+		const valid = isId(articleId) && isId(manifestHash) && (viewerAccountId === null || isId(viewerAccountId));
+		return this.guarded('getArticleReactions', valid, () =>
+			getArticleReactions({ db: this.env.REACTIONS_DB, accounts: this.accounts() }, articleId, manifestHash, viewerAccountId),
+		);
 	}
 
 	registerManifest(articleId: string, manifestHash: string, blocks: ManifestBlock[]) {
