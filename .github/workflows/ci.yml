@@ -1,0 +1,72 @@
+name: CI
+
+# Type check, test and build on every pull request. No `paths:` or `branches:` filter on purpose:
+# the jobs are required checks, and a required check that never runs blocks the merge.
+# No secrets are used so the jobs also run for PRs from forks.
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  blog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm --dir apps/blog run typecheck
+
+      - name: Test
+        run: pnpm --dir apps/blog run test
+
+      - name: Build
+        run: pnpm --dir apps/blog run build:vinext
+
+  session-authority:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # test/tsconfig.json also pulls in every file under src/ through the test imports.
+      - name: Type check
+        run: pnpm --dir apps/session-authority run typecheck
+
+      - name: Test
+        run: pnpm --dir apps/session-authority run test
