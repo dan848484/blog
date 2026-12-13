@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 const blog = env.RPC_AS_BLOG;
 const sessionAuthority = env.RPC_AS_SESSION_AUTHORITY;
+const reactions = env.RPC_AS_REACTIONS;
 
 const unwrap = <T>(result: AccountResult<T>) => {
 	if (!result.ok) {
@@ -88,6 +89,33 @@ describe('Accounts RPC', () => {
 		const suspended = await registerAccount('sub-7');
 		await env.ACCOUNTS_DB.prepare(`UPDATE users SET state = 'suspended' WHERE public_id = ?`).bind(suspended.accountId).run();
 		expectFailure(await sessionAuthority.checkUsable(suspended.accountId), 'account_unavailable');
+	});
+
+	it('getAccountSummaries returns state and name, hides deleted names and omits unknown IDs', async () => {
+		const active = await registerAccount('sub-9');
+		unwrap(await blog.updateDisplayName(active.accountId, 'Carol'));
+		const onboarding = await registerAccount('sub-10');
+		const deleted = await registerAccount('sub-11');
+		unwrap(await blog.updateDisplayName(deleted.accountId, 'Dave'));
+		unwrap(await blog.delete(deleted.accountId));
+
+		const { accounts } = unwrap(
+			await reactions.getAccountSummaries([active.accountId, onboarding.accountId, deleted.accountId, active.accountId, 'unknown-id']),
+		);
+		const byId = new Map(accounts.map((account) => [account.accountId, account]));
+		expect(accounts).toHaveLength(3);
+		expect(byId.get(active.accountId)).toEqual({ accountId: active.accountId, state: 'active', displayName: 'Carol' });
+		expect(byId.get(onboarding.accountId)).toEqual({ accountId: onboarding.accountId, state: 'onboarding', displayName: null });
+		expect(byId.get(deleted.accountId)).toEqual({ accountId: deleted.accountId, state: 'deleted', displayName: null });
+
+		expect(unwrap(await reactions.getAccountSummaries([]))).toEqual({ accounts: [] });
+	});
+
+	it('getAccountSummaries rejects more than 100 IDs and other callers', async () => {
+		const ids = Array.from({ length: 101 }, (_, index) => `id-${index}`);
+		expectFailure(await reactions.getAccountSummaries(ids), 'invalid_argument');
+		expectFailure(await reactions.getAccountSummaries(['a', ' ']), 'invalid_argument');
+		expectFailure(await blog.getAccountSummaries(['a']), 'caller_not_allowed');
 	});
 
 	it('allows each method only for its callers', async () => {

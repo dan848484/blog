@@ -1,6 +1,6 @@
 # account
 
-Cloudflare Worker that owns accounts: registration, lookup by identity, display name, soft delete, and the login / usability checks that session-authority calls. It has no public URL. Other Workers reach it through Service Bindings (Workers RPC, entrypoint `Accounts`). The RPC types are in [`packages/contracts`](../../packages/contracts/src/account.ts) (`@blog/contracts/account`).
+Cloudflare Worker that owns accounts: registration, lookup by identity, display name, soft delete, the login / usability checks that session-authority calls, and the display-name lookup (`getAccountSummaries`) that the reactions Worker calls. It has no public URL. Other Workers reach it through Service Bindings (Workers RPC, entrypoint `Accounts`). The RPC types are in [`packages/contracts`](../../packages/contracts/src/account.ts) (`@blog/contracts/account`).
 
 Design: [`docs/design-doc/20261214_account_service_split/index.md`](../../docs/design-doc/20261214_account_service_split/index.md).
 

@@ -1,7 +1,8 @@
-import type { Account, AccountResult } from '@blog/contracts/account';
-import { fail, isUsable, mapAccountRow, ok } from './account';
+import type { Account, AccountResult, AccountSummary } from '@blog/contracts/account';
+import { fail, isUsable, mapAccountRow, mapAccountSummaryRow, ok } from './account';
 import {
 	findAccountById,
+	findAccountsByIds,
 	findAccountByIdentity,
 	insertAccountWithIdentity,
 	markDeleted,
@@ -77,7 +78,16 @@ export const checkUsable = async (db: D1Database, accountId: string): Promise<Ac
 	return ok(null);
 };
 
-export const recordLogin = async (db: D1Database, accountId: string): Promise<AccountResult<null>> => {
+export const getAccountSummaries = async (db: D1Database, accountIds: string[]): Promise<AccountResult<{ accounts: AccountSummary[] }>> => {
+	const uniqueIds = [...new Set(accountIds)];
+	if (uniqueIds.length === 0) {
+		return ok({ accounts: [] });
+	}
+	const rows = await findAccountsByIds(db, uniqueIds);
+	return ok({ accounts: rows.map(mapAccountSummaryRow) });
+};
+
+export const recordLogin =async (db: D1Database, accountId: string): Promise<AccountResult<null>> => {
 	const usable = await checkUsable(db, accountId);
 	if (!usable.ok) {
 		return usable;
