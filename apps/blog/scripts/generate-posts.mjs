@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "@mdx-js/mdx";
+import { collectArticleIds } from "./article-ids.mjs";
 
 const appDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "blog");
 const postsDir = path.join(appDir, "posts");
@@ -22,6 +23,9 @@ const posts = readdirSync(postsDir)
     slug: path.basename(file, ".mdx"),
     raw: readFileSync(path.join(postsDir, file), "utf-8"),
   }));
+
+// Fails the build when a post has no id, a malformed one, or one that another post uses.
+collectArticleIds(posts);
 
 rmSync(bodiesDir, { recursive: true, force: true });
 mkdirSync(bodiesDir, { recursive: true });

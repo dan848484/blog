@@ -1,6 +1,8 @@
 import { rawPosts } from './posts.generated'
 
 type Metadata = {
+  // Permanent article id (UUID v4). The build fails when it is missing or duplicated.
+  id: string
   title: string
   publishedAt: string
   summary: string
