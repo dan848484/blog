@@ -1,6 +1,8 @@
 import { env, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { authenticateAndAuthorize } from '../../src/auth';
 import type { SessionRecord } from '../../src/types';
+import { OPS_TOOL_PRODUCTION_ALLOWED_ROUTES } from './test-auth-config';
 import {
 	createSession,
 	createSignedHeaders,
@@ -61,18 +63,36 @@ describe('session-authority integration', () => {
 			await expectError(response, 401, 'auth_invalid_timestamp');
 		});
 
-		it('returns 403 when next-web calls /session/debug', async () => {
-			const response = await post('/session/debug', { session_id: crypto.randomUUID() }, {
-				clientId: 'next-web',
+		// The integration env lets ops-tool call every route, so the 403 checks run authenticateAndAuthorize
+		// against the production allow-list (/session/debug only), the same way the Worker would.
+		it.each([
+			['POST', '/session/create'],
+			['POST', '/session/validate'],
+			['POST', '/session/logout'],
+			['GET', '/accounts/yahoo/test-sub'],
+			['POST', '/accounts'],
+		])('returns 403 when ops-tool calls %s %s under its production allow-list', async (method, pathname) => {
+			const productionEnv = {
+				...env,
+				SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES: OPS_TOOL_PRODUCTION_ALLOWED_ROUTES.join(','),
+			};
+			const headers = await createSignedHeaders({ method, pathname, rawBody: '' });
+			const request = new Request(`https://example.com${pathname}`, { method, headers });
+
+			await expect(authenticateAndAuthorize(request, productionEnv, pathname, '')).rejects.toMatchObject({
+				status: 403,
+				errorType: 'auth_client_not_allowed',
 			});
-			await expectError(response, 403, 'auth_client_not_allowed');
 		});
 
-		it('returns 403 when ops-tool calls account routes', async () => {
-			const response = await get('/accounts/yahoo/test-sub', {
-				clientId: 'ops-tool',
+		it('returns 401 when the client is unknown', async () => {
+			const headers = await createSignedHeaders({ method: 'POST', pathname: '/session/create', rawBody: '{}' });
+			const response = await SELF.fetch('https://example.com/session/create', {
+				method: 'POST',
+				headers: { ...headers, 'x-client-id': 'next-web' },
+				body: '{}',
 			});
-			await expectError(response, 403, 'auth_client_not_allowed');
+			await expectError(response, 401, 'auth_unknown_client');
 		});
 
 		it('returns 401 when auth headers are missing for account lookup', async () => {
@@ -176,7 +196,7 @@ describe('session-authority integration', () => {
 			const first = await sendSignedValidate(sessionId, headers);
 			expect(first.status).toBe(200);
 
-			const stub = env.REPLAY_GUARD.get(env.REPLAY_GUARD.idFromName(`next-web:${nonce}`));
+			const stub = env.REPLAY_GUARD.get(env.REPLAY_GUARD.idFromName(`ops-tool:${nonce}`));
 			const ran = await runDurableObjectAlarm(stub);
 			expect(ran).toBe(true);
 
@@ -219,6 +239,8 @@ describe('session-authority integration', () => {
 				const response = await post('/session/create', { userId, ttlSec: 60 });
 				await expectError(response, 500, 'account_last_login_update_failed');
 
+				// The mocked UUID was also this request's nonce; restore it so the debug call signs with a fresh one.
+				randomUuidSpy.mockRestore();
 				const debug = await debugSession(sessionId);
 				await expectError(debug.response, 404, 'session_not_found');
 			} finally {

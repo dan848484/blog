@@ -60,11 +60,6 @@ const buildAuthClientConfig = (configuredClientId?: string, secret?: string, all
 const getAuthClientConfig = (env: Env, clientId: string) => {
 	const clientConfigs = [
 		buildAuthClientConfig(
-			env.SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID,
-			env.SESSION_AUTH_CONFIG_NEXT_WEB_SECRET,
-			env.SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES,
-		),
-		buildAuthClientConfig(
 			env.SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID,
 			env.SESSION_AUTH_CONFIG_OPS_TOOL_SECRET,
 			env.SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES,

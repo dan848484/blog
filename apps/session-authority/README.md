@@ -32,19 +32,15 @@ Because deploys use `--keep-vars`, Cloudflare Dashboard or prior `wrangler`-mana
 
 Configure these plain-text vars on the production Worker:
 
-- `SESSION_AUTH_CONFIG_NEXT_WEB_CLIENT_ID`
-- `SESSION_AUTH_CONFIG_NEXT_WEB_ALLOWED_ROUTES`
 - `SESSION_AUTH_CONFIG_OPS_TOOL_CLIENT_ID`
 - `SESSION_AUTH_CONFIG_OPS_TOOL_ALLOWED_ROUTES` — should be `/session/debug` only. Account listing/hard-delete no longer live behind an HTTP endpoint; they run from `blog-ops-tool` directly against D1.
 
 Configure these secrets on the production Worker:
 
-- `SESSION_AUTH_CONFIG_NEXT_WEB_SECRET`
 - `SESSION_AUTH_CONFIG_OPS_TOOL_SECRET`
 
 Example commands:
 
 ```bash
-pnpm --dir apps/session-authority exec wrangler secret put SESSION_AUTH_CONFIG_NEXT_WEB_SECRET --env prod
 pnpm --dir apps/session-authority exec wrangler secret put SESSION_AUTH_CONFIG_OPS_TOOL_SECRET --env prod
 ```

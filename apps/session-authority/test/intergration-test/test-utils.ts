@@ -36,7 +36,7 @@ export const createSignedHeaders = async ({
 	pathname,
 	search = '',
 	rawBody,
-	clientId = 'next-web',
+	clientId = 'ops-tool',
 	timestamp = Math.floor(Date.now() / 1000).toString(),
 	nonce = crypto.randomUUID(),
 }: {
