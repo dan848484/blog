@@ -1,4 +1,4 @@
-import type { Account, AccountErrorCode, AccountResult, AccountState } from '@blog/contracts/account';
+import type { Account, AccountErrorCode, AccountResult, AccountState, AccountSummary } from '@blog/contracts/account';
 
 export type AccountRow = {
 	id: number;
@@ -21,6 +21,13 @@ export const mapAccountRow = (row: AccountRow): Account => ({
 	activatedAt: row.activated_at,
 	deletedAt: row.deleted_at,
 	lastLoginAt: row.last_login_at,
+});
+
+export const mapAccountSummaryRow = (row: AccountRow): AccountSummary => ({
+	accountId: row.public_id,
+	state: row.state,
+	// A deleted account no longer exposes its name.
+	displayName: row.state === 'deleted' ? null : row.display_name,
 });
 
 // The one place that decides which accounts may log in and keep their sessions.

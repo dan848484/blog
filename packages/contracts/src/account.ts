@@ -11,6 +11,13 @@ export type Account = {
 	lastLoginAt: string | null;
 };
 
+// What the reaction Worker needs to show a name and to decide who may write. No email or provider data.
+export type AccountSummary = {
+	accountId: string;
+	state: AccountState;
+	displayName: string | null; // null for onboarding and deleted accounts
+};
+
 // Expected failures only. Bugs and outages are thrown and reach the caller as a rejected promise.
 export type AccountErrorCode =
 	| 'invalid_argument' // empty or non-string argument
@@ -27,4 +34,6 @@ export interface AccountRpc {
 	delete(accountId: string): Promise<AccountResult<null>>;
 	recordLogin(accountId: string): Promise<AccountResult<null>>;
 	checkUsable(accountId: string): Promise<AccountResult<null>>;
+	// At most 100 IDs. Unknown IDs are omitted; soft-deleted accounts come back with state "deleted".
+	getAccountSummaries(accountIds: string[]): Promise<AccountResult<{ accounts: AccountSummary[] }>>;
 }

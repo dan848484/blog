@@ -20,6 +20,7 @@ export default defineWorkersConfig(async () => {
 						serviceBindings: {
 							RPC_AS_BLOG: { name: kCurrentWorker, entrypoint: 'Accounts', props: { caller: 'blog' } },
 							RPC_AS_SESSION_AUTHORITY: { name: kCurrentWorker, entrypoint: 'Accounts', props: { caller: 'session-authority' } },
+							RPC_AS_REACTIONS: { name: kCurrentWorker, entrypoint: 'Accounts', props: { caller: 'reactions' } },
 							RPC_AS_OTHER: { name: kCurrentWorker, entrypoint: 'Accounts', props: { caller: 'other' } },
 							RPC_NO_PROPS: { name: kCurrentWorker, entrypoint: 'Accounts' },
 						},

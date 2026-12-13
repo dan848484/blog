@@ -40,6 +40,20 @@ export const findAccountById = async (db: D1Database, accountId: string) => {
 		.first<AccountRow>();
 };
 
+export const findAccountsByIds = async (db: D1Database, accountIds: string[]) => {
+	const placeholders = accountIds.map(() => '?').join(', ');
+	const result = await db
+		.prepare(
+			`SELECT
+				${selectAccountColumns}
+			FROM users
+			WHERE public_id IN (${placeholders})`,
+		)
+		.bind(...accountIds)
+		.all<AccountRow>();
+	return result.results;
+};
+
 export const insertAccountWithIdentity = async (db: D1Database, accountId: string, provider: string, providerUserId: string) => {
 	// Ideally this registration flow would be wrapped in a real SQL transaction so
 	// `users` and `user_identities` are committed atomically. In the current D1
