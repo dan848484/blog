@@ -2,7 +2,7 @@
 
 Source of [dan-dev.me](https://dan-dev.me), a personal tech blog with a small member area (sign in with Yahoo! JAPAN ID, set a display name).
 
-It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a separate Worker that owns sessions and accounts.
+It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and two small services behind it, one for sessions (`session-authority`) and one for accounts (`account`).
 
 ## Architecture
 
@@ -10,8 +10,10 @@ It is served by Cloudflare Workers: a Next.js app (the Worker `blog`) and a sepa
 flowchart LR
   Browser --> Blog["blog (Worker)<br/>Next.js on vinext"]
   Blog -- "Service Binding (RPC)" --> SA["session-authority (Worker)"]
+  Blog -- "Service Binding (RPC)" --> ACC["account (Worker)"]
+  SA -- "Service Binding (RPC)<br/>recordLogin / checkUsable" --> ACC
   SA --> DO["Durable Objects<br/>sessions, replay guard"]
-  SA --> D1[("D1<br/>accounts")]
+  ACC --> D1[("D1<br/>accounts")]
   Blog -. "images (public URL)" .-> R2[("R2<br/>blog-images.dan-dev.me")]
   Blog -. "OIDC" .-> Yahoo["Yahoo! ID"]
 ```
@@ -19,8 +21,9 @@ flowchart LR
 | Path | Role |
 | --- | --- |
 | `apps/blog` | Next.js blog (MDX posts, RSS, sitemap, OG images, membership pages), built with [vinext](https://github.com/cloudflare/vinext) and deployed as the Worker `blog` |
-| `apps/session-authority` | Worker with Durable Objects and D1 for session issuance/validation and account registration. The blog calls it through Service Bindings (Workers RPC) |
-| `apps/account` | D1 configuration and SQL migrations (`apps/account/migrations/`) for accounts. The Worker code moves here in the account split (see `docs/design-doc/20261214_account_service_split/`) |
+| `apps/session-authority` | Worker with Durable Objects for session issuance and validation. The blog calls it through Service Bindings (Workers RPC). It asks the account Worker before it creates a session or accepts one |
+| `apps/account` | Worker that owns accounts (D1 `accounts-dev` / `accounts-prod-db`, SQL migrations in `apps/account/migrations/`). No public URL: the blog and session-authority call its `Accounts` RPC |
+| `packages/contracts` | Type-only RPC contracts shared by the apps (`@blog/contracts/account`) |
 | `docs/design-doc/` | Design documents (see below) |
 
 ## Tech
@@ -42,16 +45,19 @@ pnpm install
 # 1. Create the local D1 database (first time only; stored under apps/account/.wrangler/)
 pnpm --dir apps/account db:migrations:apply:local
 
-# 2. session-authority on http://localhost:8787 (Worker name: session-authority-dev)
-pnpm --dir apps/session-authority dev
+# 2. session-authority (http://localhost:8787, Worker session-authority-dev) and the account Worker (account-dev)
+#    in one wrangler process, sharing the local D1 from step 1
+pnpm --dir apps/session-authority exec wrangler dev -c wrangler.jsonc -c ../account/wrangler.jsonc --persist-to ../account/.wrangler/state
 
 # 3. In another terminal: the blog on http://localhost:3001
 CLOUDFLARE_ENV=dev pnpm --filter blog dev:vinext
 ```
 
-`CLOUDFLARE_ENV=dev` matters. Without it the blog uses the top-level (production) `wrangler.jsonc`, whose Service Bindings point at `session-authority`, while step 2 runs `session-authority-dev`. Session calls then fail with `Worker "session-authority" not found`. With `CLOUDFLARE_ENV=dev` the bindings resolve (a request with a made-up session cookie got a normal `401`).
+Step 2 needs both configs: session-authority's `ACCOUNTS` Service Binding points at `account-dev`, and the account Worker is the only one that touches D1. Tried: with the three `SESSION_AUTH_CONFIG_OPS_TOOL_*` variables set locally (add `--var NAME:value` flags or a `.dev.vars` file in `apps/session-authority`), a signed `POST /session/create` for an unknown account answered `404 account_not_found`. For an account row inserted into the local D1, it answered `201`. After that row's state was set to `deleted`, `/session/validate` for the earlier session and `/session/create` both answered `account_unavailable` (401 and 403).
 
-Not verified: the Yahoo! ID login flow locally (it needs your own Yahoo! application credentials, see [`apps/blog/README.md`](apps/blog/README.md)), and any signed-in page.
+`CLOUDFLARE_ENV=dev` matters. Without it the blog uses the top-level (production) `wrangler.jsonc`, whose Service Bindings point at `session-authority` and `account`, while step 2 runs `session-authority-dev` and `account-dev`. Calls then fail with `Worker "…" not found`. With `CLOUDFLARE_ENV=dev` the bindings point at the dev Workers.
+
+Not verified: that the blog's `dev:vinext` process connects to the Workers started in step 2 after the split (it did with `session-authority-dev` alone; only the session-authority and account side was tried again), the Yahoo! ID login flow locally (it needs your own Yahoo! application credentials, see [`apps/blog/README.md`](apps/blog/README.md)), and any signed-in page.
 
 Other environment variables and secrets are described in [`apps/blog/README.md`](apps/blog/README.md) and [`apps/session-authority/README.md`](apps/session-authority/README.md). Each app keeps its own `.env.local` / `.dev.vars`; none are committed.
 
@@ -60,6 +66,8 @@ Checks:
 ```bash
 pnpm --filter blog test
 pnpm --dir apps/session-authority test
+pnpm --dir apps/account run typecheck
+pnpm --dir apps/account test
 pnpm --filter blog build:vinext
 ```
 
@@ -69,8 +77,8 @@ GitHub Actions deploys to Cloudflare:
 
 | Event | Target |
 | --- | --- |
-| push to `main` | production Workers `blog` and `session-authority` |
-| push to `develop` | dev Workers `blog-dev` and `session-authority-dev` |
+| push to `main` | production Workers `blog`, `session-authority` and `account` |
+| push to `develop` | dev Workers `blog-dev`, `session-authority-dev` and `account-dev` |
 | pull request | preview version of `blog-dev` (`pr-<number>` alias), commented on the PR |
 
 Workflows are in [`.github/workflows/`](.github/workflows/). Runtime configuration lives in each app's `wrangler.jsonc`; secrets are set in Cloudflare, not in GitHub.
@@ -88,6 +96,7 @@ Most documents start with an implementation status line. The migration plan trac
 | [Observability](docs/design-doc/20261123_observability/index.md) | Logs, metrics and alerts on Cloudflare |
 | [Migration from Vercel to Cloudflare](docs/design-doc/20261124_cloudflare_migration/index.md) | Moving the blog to Workers |
 | [Service Binding authentication](docs/design-doc/20261124_service_binding_authentication/index.md) | Replacing HMAC between the blog and session-authority |
+| [Account service split](docs/design-doc/20261214_account_service_split/index.md) | Moving accounts into their own Worker (`account`) |
 
 ## License
 
