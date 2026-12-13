@@ -10,6 +10,14 @@
     "enabled": true,
     "head_sampling_rate": 1,
   },
+  "d1_databases": [
+    {
+      "binding": "REACTIONS_DB",
+      "database_name": "reactions-dev",
+      // PLACEHOLDER: replace with the ID printed by `wrangler d1 create reactions-dev --location apac` (design doc O1).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
   "env": {
     "prod": {
       "name": "reactions",
@@ -19,6 +27,14 @@
         "enabled": true,
         "head_sampling_rate": 1,
       },
+      "d1_databases": [
+        {
+          "binding": "REACTIONS_DB",
+          "database_name": "reactions-prod",
+          // PLACEHOLDER: replace with the ID printed by `wrangler d1 create reactions-prod --location apac` (design doc O1).
+          "database_id": "00000000-0000-0000-0000-000000000000",
+        },
+      ],
     },
   },
 }
